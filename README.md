@@ -181,6 +181,8 @@ docker compose --profile apps up -d --build --wait
 | `ride-service` | http://localhost:8080 |
 | `receipt-service` | http://localhost:8081 |
 | Health | http://localhost:8080/actuator/health |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| OpenAPI document | http://localhost:8080/v3/api-docs |
 
 The `docker` profile seeds three riders: `local.user@example.com`, `second.user@example.com` and
 `third.user@example.com`.
