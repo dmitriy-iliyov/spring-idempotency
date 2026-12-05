@@ -15,7 +15,11 @@ class RecordingRideClient extends RideClient {
     private final List<Attempt> attempts = new ArrayList<>();
 
     RecordingRideClient() {
-        super(new SimulatorProperties("http://localhost:8080", List.of("rider@example.com")));
+        super(new SimulatorProperties(
+                "http://localhost:8080",
+                List.of("rider@example.com"),
+                0.3
+        ));
     }
 
     RecordingRideClient answering(BookingAnswer answer) {

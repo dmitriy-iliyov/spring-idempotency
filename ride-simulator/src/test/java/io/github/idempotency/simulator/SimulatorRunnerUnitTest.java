@@ -38,7 +38,11 @@ class SimulatorRunnerUnitTest {
         private CountingSimulator(int interruptOn) {
             super(
                     new RecordingRideClient(),
-                    new SimulatorProperties("http://localhost:8080", List.of("a@example.com")),
+                    new SimulatorProperties(
+                            "http://localhost:8080",
+                            List.of("a@example.com"),
+                            0.3
+                    ),
                     new SimulatorStats()
             );
             this.interruptOn = interruptOn;

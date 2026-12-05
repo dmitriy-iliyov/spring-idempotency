@@ -19,16 +19,33 @@ class SimulatorPropertiesIntegrationTest {
             .withUserConfiguration(PropertiesOnly.class);
 
     @Test
-    @DisplayName("IT context when the base url and riders are set should bind each from its key")
-    void context_whenBaseUrlAndRidersAreSet_shouldBindEachFromItsKey() {
+    @DisplayName("IT context when no properties are set should use their default values")
+    void context_whenNoPropertiesAreSet_shouldUseDefaultValues() {
+        runner.run(context -> {
+            // then
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(SimulatorProperties.class)).isEqualTo(new SimulatorProperties(
+                    "http://localhost:8080",
+                    List.of("local.user@example.com", "second.user@example.com", "third.user@example.com"),
+                    0.3
+            ));
+        });
+    }
+
+    @Test
+    @DisplayName("IT context when properties are set should bind each from its key")
+    void context_whenPropertiesAreSet_shouldBindEachFromItsKey() {
         runner.withPropertyValues(
                 "simulator.base-url=http://ride-service:8080",
-                "simulator.riders=one@example.com,two@example.com"
+                "simulator.riders=one@example.com,two@example.com",
+                "simulator.failure-rate=0.5"
         ).run(context -> {
             // then
+            assertThat(context).hasNotFailed();
             assertThat(context.getBean(SimulatorProperties.class)).isEqualTo(new SimulatorProperties(
                     "http://ride-service:8080",
-                    List.of("one@example.com", "two@example.com")
+                    List.of("one@example.com", "two@example.com"),
+                    0.5
             ));
         });
     }
@@ -40,6 +57,18 @@ class SimulatorPropertiesIntegrationTest {
             // then
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("baseUrl");
+        });
+    }
+
+    @Test
+    @DisplayName("IT context when the failure rate exceeds one should fail to start naming the property")
+    void context_whenFailureRateExceedsOne_shouldFailToStartNamingProperty() {
+        runner.withPropertyValues("simulator.failure-rate=1.5").run(context -> {
+            // then
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                    .rootCause()
+                    .hasMessageContaining("failureRate");
         });
     }
 

@@ -252,6 +252,7 @@ The simulator books rides the way a phone on a bad network does: every booking g
 third one sends its request and hangs up before the answer, and the client retries it under the same key, backing
 off, until the answer is definitive.
 
+Pass `--simulator.failure-rate=0.5` to lose the first answer of half the bookings.
 ```bash
 ./mvnw -pl ride-simulator -am package -DskipTests
 java -jar ride-simulator/target/ride-simulator-0.1.0.jar

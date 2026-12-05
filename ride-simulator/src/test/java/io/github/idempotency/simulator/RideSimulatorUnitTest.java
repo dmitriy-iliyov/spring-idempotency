@@ -16,7 +16,8 @@ class RideSimulatorUnitTest {
 
     private static final SimulatorProperties PROPERTIES = new SimulatorProperties(
             "http://localhost:8080",
-            List.of("first@example.com", "second@example.com")
+            List.of("first@example.com", "second@example.com"),
+            0.3
     );
     private static final BookingAnswer BOOKED = new BookingAnswer(201, "{\"id\":7}");
     private static final BookingAnswer IN_PROCESS = new BookingAnswer(409, "{}");
@@ -63,6 +64,41 @@ class RideSimulatorUnitTest {
         assertThat(client.attempts().get(1).idempotencyKey()).isEqualTo(client.attempts().get(0).idempotencyKey());
         assertThat(client.attempts().get(1).body()).isEqualTo(client.attempts().get(0).body());
     }
+
+
+    @Test
+    @DisplayName("UT bookOnce() when failure rate is zero should never lose the first answer")
+    void bookOnce_whenFailureRateIsZero_shouldNeverLoseFirstAnswer() {
+        // given
+        client.answering(BOOKED);
+        RideSimulator tested = simulator(0, 0.5, 0.0);
+
+        // when
+        Optional<BookingAnswer> answer = tested.bookOnce();
+
+        // then
+        assertThat(answer).contains(BOOKED);
+        assertThat(client.attempts()).hasSize(1);
+        assertThat(client.attempts().get(0).hungUp()).isFalse();
+    }
+
+    @Test
+    @DisplayName("UT bookOnce() when failure rate is one should always lose the first answer")
+    void bookOnce_whenFailureRateIsOne_shouldAlwaysLoseFirstAnswer() {
+        // given
+        client.answering(BOOKED);
+        RideSimulator tested = simulator(0, 0.5, 1.0);
+
+        // when
+        Optional<BookingAnswer> answer = tested.bookOnce();
+
+        // then
+        assertThat(answer).contains(BOOKED);
+        assertThat(client.attempts()).hasSize(2);
+        assertThat(client.attempts().get(0).hungUp()).isTrue();
+        assertThat(client.attempts().get(1).hungUp()).isFalse();
+    }
+
 
     @Test
     @DisplayName("UT bookOnce() when the booking is still in process should back off and retry under the same key")
@@ -192,6 +228,17 @@ class RideSimulatorUnitTest {
     }
 
     private RideSimulator simulator(int riderIndex, double failureDraw) {
-        return new RideSimulator(client, PROPERTIES, stats, new ScriptedRandom(riderIndex, failureDraw), pauses::add);
+        return simulator(riderIndex, failureDraw, PROPERTIES.failureRate());
+    }
+
+    private RideSimulator simulator(int riderIndex, double failureDraw, double failureRate) {
+        SimulatorProperties properties = new SimulatorProperties(
+                PROPERTIES.baseUrl(),
+                PROPERTIES.riders(),
+                failureRate
+        );
+
+        return new RideSimulator(client, properties, stats,
+                new ScriptedRandom(riderIndex, failureDraw), pauses::add);
     }
 }

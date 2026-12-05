@@ -32,7 +32,8 @@ class RideSimulatorApplicationIntegrationTest {
         assertThat(context.getBean(RideSimulator.class)).isNotNull();
         assertThat(context.getBean(SimulatorProperties.class)).isEqualTo(new SimulatorProperties(
                 "http://localhost:8080",
-                List.of("local.user@example.com", "second.user@example.com", "third.user@example.com")
+                List.of("local.user@example.com", "second.user@example.com", "third.user@example.com"),
+                0.3
         ));
         assertThat(context.getBeansOfType(SimulatorRunner.class)).isEmpty();
     }

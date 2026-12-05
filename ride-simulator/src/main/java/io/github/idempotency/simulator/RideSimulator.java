@@ -25,7 +25,6 @@ public class RideSimulator {
     /**
      * The share of bookings whose first answer is lost.
      */
-    static final double FAILURE_RATE = 0.3;
 
     static final Duration FIRST_BACKOFF = Duration.ofMillis(200);
 
@@ -62,7 +61,7 @@ public class RideSimulator {
         String rider = properties.riders().get(random.nextInt(properties.riders().size()));
         UUID key = UUID.randomUUID();
         String body = randomRide();
-        boolean loseFirstAnswer = random.nextDouble() < FAILURE_RATE;
+        boolean loseFirstAnswer = random.nextDouble() < properties.failureRate();
         Duration backoff = FIRST_BACKOFF;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             stats.recordAttempt();
