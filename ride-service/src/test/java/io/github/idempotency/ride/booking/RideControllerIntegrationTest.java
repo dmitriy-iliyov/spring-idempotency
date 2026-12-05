@@ -1,6 +1,16 @@
 package io.github.idempotency.ride.booking;
 
 import io.github.dmitriyiliyov.idempify.core.IdempotencyKeyException;
+import io.github.dmitriyiliyov.idempify.core.IdempotentProcessingException;
+import io.github.dmitriyiliyov.idempify.core.OperationDisappearedException;
+import io.github.dmitriyiliyov.idempify.core.OperationStatusMismatchException;
+import io.github.dmitriyiliyov.idempify.core.SerializationProcessingException;
+import io.github.dmitriyiliyov.idempify.core.conflict.ConflictHandlerResultException;
+import io.github.dmitriyiliyov.idempify.core.conflict.OperationInProgressException;
+import io.github.dmitriyiliyov.idempify.core.conflict.WaitAbortedException;
+import io.github.dmitriyiliyov.idempify.core.fingerprint.EmptyFingerprintException;
+import io.github.dmitriyiliyov.idempify.core.fingerprint.EmptyRequestBodyException;
+import io.github.dmitriyiliyov.idempify.core.fingerprint.FingerprintMismatchException;
 import io.github.idempotency.ride.stripe.PaymentDeclinedException;
 import io.github.idempotency.ride.stripe.PaymentFailedException;
 import io.github.idempotency.ride.stripe.PaymentProviderException;
@@ -9,19 +19,25 @@ import io.github.idempotency.ride.web.IdempifyAdviceConfig;
 import io.github.idempotency.ride.web.ProblemTypes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.stream.Stream;
 
 import static io.github.idempotency.ride.booking.TestRides.KEY;
 import static io.github.idempotency.ride.booking.TestRides.USER;
@@ -29,6 +45,7 @@ import static io.github.idempotency.ride.booking.TestRides.charged;
 import static io.github.idempotency.ride.booking.TestRides.request;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -198,18 +215,20 @@ class RideControllerIntegrationTest {
                         + "Idempotency-Key. Book the ride again under a new Idempotency-Key."));
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("idempifyRefusals")
     @DisplayName("IT create() when idempify refuses the call should keep idempify's answer, not the catch-all")
-    void create_whenIdempifyRefusesCall_shouldKeepIdempifyAnswerNotCatchAll() throws Exception {
+    void create_whenIdempifyRefusesCall_shouldKeepIdempifyAnswerNotCatchAll(String name,
+                                                                           RuntimeException failure,
+                                                                           HttpStatus expectedStatus,
+                                                                           URI expectedType) throws Exception {
         // given
-        when(rideService.create(eq(USER), eq("203.0.113.7"), eq(KEY), any()))
-                .thenThrow(new IdempotencyKeyException("HTTP header Idempotency-Key is null or empty"));
+        when(rideService.create(eq(USER), eq("203.0.113.7"), eq(KEY), any())).thenThrow(failure);
 
         // when / then
-        post(BODY).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.type").value(
-                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.INVALID_IDEMPOTENCY_KEY.toString()
-                ));
+        post(BODY).andExpect(status().is(expectedStatus.value()))
+                .andExpect(jsonPath("$.type").value(expectedType.toString()))
+                .andExpect(jsonPath("$.type").value(not(ProblemTypes.INTERNAL_ERROR.toString())));
     }
 
     @Test
@@ -240,5 +259,76 @@ class RideControllerIntegrationTest {
         Clock clock() {
             return Clock.fixed(NOW, ZoneOffset.UTC);
         }
+    }
+
+    static Stream<Arguments> idempifyRefusals() {
+        return Stream.of(
+                Arguments.of(
+                        "IdempotencyKeyException",
+                        new IdempotencyKeyException("HTTP header Idempotency-Key is null or empty"),
+                        HttpStatus.BAD_REQUEST,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.INVALID_IDEMPOTENCY_KEY
+                ),
+                Arguments.of(
+                        "EmptyRequestBodyException",
+                        new EmptyRequestBodyException("Request body is empty"),
+                        HttpStatus.BAD_REQUEST,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.EMPTY_REQUEST_BODY
+                ),
+                Arguments.of(
+                        "OperationInProgressException",
+                        new OperationInProgressException("Operation is already in progress"),
+                        HttpStatus.CONFLICT,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.OPERATION_IN_PROCESS
+                ),
+                Arguments.of(
+                        "FingerprintMismatchException",
+                        new FingerprintMismatchException(null, "Fingerprint mismatch"),
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.IDEMPOTENCY_KEY_REUSE
+                ),
+                Arguments.of(
+                        "EmptyFingerprintException",
+                        new EmptyFingerprintException(KEY),
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.FINGERPRINT_POLICY_BROKEN
+                ),
+                Arguments.of(
+                        "WaitAbortedException",
+                        new WaitAbortedException("Wait aborted"),
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.OPERATION_NOT_COMPLETED
+                ),
+                Arguments.of(
+                        "OperationDisappearedException",
+                        new OperationDisappearedException("Operation disappeared"),
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.IDEMPOTENT_PROCESSING_FAILED
+                ),
+                Arguments.of(
+                        "ConflictHandlerResultException",
+                        new ConflictHandlerResultException("Conflict handler returned invalid operation"),
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.CONFLICT_HANDLER_BROKEN
+                ),
+                Arguments.of(
+                        "OperationStatusMismatchException",
+                        new OperationStatusMismatchException("Operation status mismatch"),
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.IDEMPOTENT_PROCESSING_FAILED
+                ),
+                Arguments.of(
+                        "IdempotentProcessingException",
+                        new IdempotentProcessingException("Idempotent processing failed"),
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.IDEMPOTENT_PROCESSING_FAILED
+                ),
+                Arguments.of(
+                        "SerializationProcessingException",
+                        new SerializationProcessingException("Serialization processing failed"),
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        io.github.dmitriyiliyov.idempify.http.ProblemTypes.SERIALIZATION_PROCESSING_FAILED
+                )
+        );
     }
 }
