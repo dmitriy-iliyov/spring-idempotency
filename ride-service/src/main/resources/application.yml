@@ -68,6 +68,10 @@ rides:
     topic:
       partitions: ${RIDE_RECEIPTS_TOPIC_PARTITIONS:3}
       replicas: ${RIDE_RECEIPTS_TOPIC_REPLICAS:1}
+  reaper:
+    initial-delay: 1m
+    fixed-delay: 5m
+    batch-size: 1000
 
 stripe:
   api-key: ${STRIPE_API_KEY}

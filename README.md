@@ -158,10 +158,19 @@ table.
 
 | Table | Service | Kept for | Cleaned by |
 |-------|---------|----------|------------|
-| `idempotent_operations` | `ride-service` | 24 h after the operation completed | The reaper, every 5 minutes, 1000 rows a batch |
+| `idempotent_operations` | `ride-service` | 24 h after the operation completed | The reaper, configurable schedule and batch size (defaults: every 5 minutes, 1000 rows a batch) |
 | `outbox_events` | `ride-service` | 24 h after the job was sent | oncebox |
 | `inbox_events` | `receipt-service` | 24 h after the job was consumed | oncebox |
 
+The reaper's schedule and batch size can be configured using the following properties:
+
+```yaml
+rides:
+  reaper:
+    initial-delay: 1m
+    fixed-delay: 5m
+    batch-size: 1000
+```
 A record still in process has no expiry and is never deleted by the reaper. The rides themselves keep their key
 for good, which is what lets a repeat that arrives after its record expired find its ride instead of booking a
 new one.

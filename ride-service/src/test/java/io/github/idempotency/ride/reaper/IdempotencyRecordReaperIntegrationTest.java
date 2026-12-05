@@ -31,6 +31,9 @@ class IdempotencyRecordReaperIntegrationTest {
     @DynamicPropertySource
     static void infrastructure(DynamicPropertyRegistry registry) {
         TestInfrastructure.register(registry);
+
+        registry.add("rides.reaper.initial-delay", () -> "2m");
+        registry.add("rides.reaper.fixed-delay", () -> "10m");
     }
 
     @Test
@@ -48,8 +51,8 @@ class IdempotencyRecordReaperIntegrationTest {
 
         // then
         assertThat(reaperTasks).singleElement().satisfies(task -> {
-            assertThat(task.getIntervalDuration()).isEqualTo(Duration.ofMinutes(5));
-            assertThat(task.getInitialDelayDuration()).isEqualTo(Duration.ofMinutes(1));
+            assertThat(task.getIntervalDuration()).isEqualTo(Duration.ofMinutes(10));
+            assertThat(task.getInitialDelayDuration()).isEqualTo(Duration.ofMinutes(2));
         });
     }
 }

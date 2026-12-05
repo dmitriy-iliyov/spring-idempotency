@@ -1,13 +1,15 @@
+
 package io.github.idempotency.ride.reaper;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static io.github.idempotency.ride.reaper.IdempotencyRecordReaper.BATCH_SIZE;
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.times;
@@ -17,11 +19,23 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class IdempotencyRecordReaperUnitTest {
 
+    private static final int BATCH_SIZE = 500;
+
     @Mock
     private IdempotencyRecordRepository repository;
 
-    @InjectMocks
     private IdempotencyRecordReaper tested;
+
+    @BeforeEach
+    void setUp() {
+        ReaperProperties properties = new ReaperProperties(
+                Duration.ofMinutes(1),
+                Duration.ofMinutes(5),
+                BATCH_SIZE
+        );
+
+        tested = new IdempotencyRecordReaper(repository, properties);
+    }
 
     @Test
     @DisplayName("UT reap() when nothing has expired should make one pass and delete nothing")
@@ -41,7 +55,8 @@ class IdempotencyRecordReaperUnitTest {
     @DisplayName("UT reap() when full batches come back should keep deleting until a batch comes back short")
     void reap_whenFullBatchesComeBack_shouldKeepDeletingUntilBatchComesBackShort() {
         // given
-        when(repository.deleteExpired(BATCH_SIZE)).thenReturn(BATCH_SIZE, BATCH_SIZE, 7);
+        when(repository.deleteExpired(BATCH_SIZE))
+                .thenReturn(BATCH_SIZE, BATCH_SIZE, 7);
 
         // when
         int deleted = tested.reap();
@@ -55,7 +70,8 @@ class IdempotencyRecordReaperUnitTest {
     @DisplayName("UT reap() when the last full batch emptied the table should stop after one empty pass")
     void reap_whenLastFullBatchEmptiedTable_shouldStopAfterOneEmptyPass() {
         // given
-        when(repository.deleteExpired(BATCH_SIZE)).thenReturn(BATCH_SIZE, 0);
+        when(repository.deleteExpired(BATCH_SIZE))
+                .thenReturn(BATCH_SIZE, 0);
 
         // when
         int deleted = tested.reap();
@@ -69,7 +85,13 @@ class IdempotencyRecordReaperUnitTest {
     @DisplayName("UT constructor when repository is null should throw NullPointerException")
     void constructor_whenRepositoryIsNull_shouldThrowNullPointerException() {
         // when / then
-        assertThatThrownBy(() -> new IdempotencyRecordReaper(null))
+        assertThatThrownBy(() ->
+                new IdempotencyRecordReaper(null,
+                        new ReaperProperties(
+                                Duration.ofMinutes(1),
+                                Duration.ofMinutes(5),
+                                BATCH_SIZE
+                        )))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("repository cannot be null");
     }
