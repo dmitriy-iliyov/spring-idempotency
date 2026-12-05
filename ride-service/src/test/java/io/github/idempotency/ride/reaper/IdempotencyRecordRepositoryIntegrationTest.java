@@ -13,6 +13,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,6 +29,11 @@ class IdempotencyRecordRepositoryIntegrationTest {
     private static final UUID EXPIRED = UUID.fromString("aaaaaaaa-0000-4000-8000-000000000001");
     private static final UUID LIVE = UUID.fromString("aaaaaaaa-0000-4000-8000-000000000002");
     private static final UUID IN_PROCESS = UUID.fromString("aaaaaaaa-0000-4000-8000-000000000003");
+    private static final UUID STUCK = UUID.fromString("aaaaaaaa-0000-4000-8000-000000000004");
+    private static final UUID NEVER_LEASED = UUID.fromString("aaaaaaaa-0000-4000-8000-000000000005");
+    private static final UUID STILL_LEASED = UUID.fromString("aaaaaaaa-0000-4000-8000-000000000006");
+
+    private static final Duration STUCK_AFTER = Duration.ofMinutes(60);
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(TestImages.POSTGRES);
@@ -106,6 +112,89 @@ class IdempotencyRecordRepositoryIntegrationTest {
 
         // then
         assertThat(deleted).isZero();
+    }
+
+    @Test
+    @DisplayName("IT deleteStuckInProcess() when in process past the limit with its lease over should delete it")
+    void deleteStuckInProcess_whenInProcessOlderThanLimitAndLeaseOver_shouldDeleteIt() {
+        // given
+        givenRecord(STUCK, "IN_PROCESS", "NULL", "now() - interval '2 hours'", "now() - interval '1 hour'");
+        givenRecord(NEVER_LEASED, "IN_PROCESS", "NULL", "now() - interval '2 hours'", "NULL");
+
+        // when
+        int deleted = tested.deleteStuckInProcess(STUCK_AFTER, 100);
+
+        // then
+        assertThat(deleted).isEqualTo(2);
+        assertThat(keys()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("IT deleteStuckInProcess() when a record in process is younger than the limit should keep it")
+    void deleteStuckInProcess_whenInProcessYoungerThanLimit_shouldKeepIt() {
+        // given
+        givenRecord(IN_PROCESS, "IN_PROCESS", "NULL", "now() - interval '10 minutes'", "now() - interval '8 minutes'");
+
+        // when
+        int deleted = tested.deleteStuckInProcess(STUCK_AFTER, 100);
+
+        // then
+        assertThat(deleted).isZero();
+        assertThat(keys()).containsExactly(IN_PROCESS);
+    }
+
+    @Test
+    @DisplayName("IT deleteStuckInProcess() when an old record in process still holds its lease should keep it")
+    void deleteStuckInProcess_whenOldInProcessStillHoldsLease_shouldKeepIt() {
+        // given
+        givenRecord(STILL_LEASED, "IN_PROCESS", "NULL", "now() - interval '2 hours'", "now() + interval '1 minute'");
+
+        // when
+        int deleted = tested.deleteStuckInProcess(STUCK_AFTER, 100);
+
+        // then
+        assertThat(deleted).isZero();
+        assertThat(keys()).containsExactly(STILL_LEASED);
+    }
+
+    @Test
+    @DisplayName("IT deleteStuckInProcess() when an old record completed and has not expired should keep it")
+    void deleteStuckInProcess_whenOldRecordCompletedAndNotExpired_shouldKeepIt() {
+        // given
+        givenRecord(LIVE, "PROCESSED", "now() + interval '1 hour'", "now() - interval '2 hours'", "NULL");
+
+        // when
+        int deleted = tested.deleteStuckInProcess(STUCK_AFTER, 100);
+
+        // then
+        assertThat(deleted).isZero();
+        assertThat(keys()).containsExactly(LIVE);
+    }
+
+    @Test
+    @DisplayName("IT deleteStuckInProcess() when more records are stuck than the limit should delete exactly the limit")
+    void deleteStuckInProcess_whenMoreRecordsStuckThanLimit_shouldDeleteExactlyLimit() {
+        // given
+        for (int i = 0; i < 5; i++) {
+            givenRecord(UUID.randomUUID(), "IN_PROCESS", "NULL", "now() - interval '2 hours'", "NULL");
+        }
+
+        // when
+        int deleted = tested.deleteStuckInProcess(STUCK_AFTER, 3);
+
+        // then
+        assertThat(deleted).isEqualTo(3);
+        assertThat(keys()).hasSize(2);
+    }
+
+    private static void givenRecord(UUID key, String status, String expiresAt, String createdAt, String lockUntil) {
+        jdbc.sql("""
+                        INSERT INTO idempotent_operations
+                            (idempotency_key, status, is_first_attempt, expires_at, created_at, lock_until)
+                        VALUES (?, ?, true, %s, %s, %s)
+                        """.formatted(expiresAt, createdAt, lockUntil))
+                .params(key, status)
+                .update();
     }
 
     private static void givenRecord(UUID key, String status, String expiresAt) {

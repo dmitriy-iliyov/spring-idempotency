@@ -171,9 +171,12 @@ rides:
     fixed-delay: 5m
     batch-size: 1000
 ```
-A record still in process has no expiry and is never deleted by the reaper. The rides themselves keep their key
-for good, which is what lets a repeat that arrives after its record expired find its ride instead of booking a
-new one.
+A record still in process has no expiry. The reaper deletes one only once it was created more than 60 minutes ago
+and its lease has run out: the claim of a booking whose process died before it completed and whose key was never
+retried. A booking is bounded by the 2-minute lease of its charge, so a record still being
+worked on is never touched, and a retry after its record is gone is a first attempt that finds its ride by the key,
+while Stripe answers the same key with the same charge. The rides themselves keep their key for good, which is what
+lets a repeat that arrives after its record expired find its ride instead of booking a new one.
 
 ## 🚀 Quick start
 

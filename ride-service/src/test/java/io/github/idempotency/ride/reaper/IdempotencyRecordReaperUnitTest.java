@@ -82,6 +82,40 @@ class IdempotencyRecordReaperUnitTest {
     }
 
     @Test
+    @DisplayName("UT reap() when both sweeps return full batches should run each until short and return the sum")
+    void reap_whenBothSweepsReturnFullBatches_shouldRunEachUntilShortAndReturnSum() {
+        // given
+        when(repository.deleteExpired(BATCH_SIZE))
+                .thenReturn(BATCH_SIZE, 7);
+        when(repository.deleteStuckInProcess(IdempotencyRecordReaper.STUCK_AFTER, BATCH_SIZE))
+                .thenReturn(BATCH_SIZE, BATCH_SIZE, 3);
+
+        // when
+        int deleted = tested.reap();
+
+        // then
+        assertThat(deleted).isEqualTo(BATCH_SIZE + 7 + 2 * BATCH_SIZE + 3);
+        verify(repository, times(2)).deleteExpired(BATCH_SIZE);
+        verify(repository, times(3)).deleteStuckInProcess(IdempotencyRecordReaper.STUCK_AFTER, BATCH_SIZE);
+    }
+
+    @Test
+    @DisplayName("UT reap() when only records left in process are found should delete them in one short pass")
+    void reap_whenOnlyRecordsLeftInProcessFound_shouldDeleteThemInOneShortPass() {
+        // given
+        when(repository.deleteExpired(BATCH_SIZE)).thenReturn(0);
+        when(repository.deleteStuckInProcess(IdempotencyRecordReaper.STUCK_AFTER, BATCH_SIZE)).thenReturn(4);
+
+        // when
+        int deleted = tested.reap();
+
+        // then
+        assertThat(deleted).isEqualTo(4);
+        verify(repository, times(1)).deleteExpired(BATCH_SIZE);
+        verify(repository, times(1)).deleteStuckInProcess(IdempotencyRecordReaper.STUCK_AFTER, BATCH_SIZE);
+    }
+
+    @Test
     @DisplayName("UT constructor when repository is null should throw NullPointerException")
     void constructor_whenRepositoryIsNull_shouldThrowNullPointerException() {
         // when / then
