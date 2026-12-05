@@ -39,6 +39,11 @@ idempify:
     # a repeat is answered under its own correlation id, the one its log lines carry, not the first request's
     excluded-headers:
       - X-Correlation-Id
+  fingerprint:
+    canonicalizer:
+      # an app that updates between a lost answer and its retry still books the same ride
+      excluded-fields:
+        - client.appVersion
 
 oncebox:
   # stuck-event recovery, clean-up, three dead letter jobs and one poller for the receipt jobs

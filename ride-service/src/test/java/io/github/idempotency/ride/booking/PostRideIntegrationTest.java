@@ -201,6 +201,56 @@ class PostRideIntegrationTest {
     }
 
     @Test
+    @DisplayName("IT post() when a repeat differs only in the app version should replay the first answer and book nothing more")
+    void post_whenRepeatDiffersOnlyInAppVersion_shouldReplayFirstAnswerAndBookNothingMore() {
+        // given
+        String key = UUID.randomUUID().toString();
+        String beforeUpdate = """
+                {"origin": {"lat": 52.5200066, "lon": 13.404954}, "target": {"lat": 52.3675734, "lon": 4.9041389},
+                 "client": {"appVersion": "4.2.0", "platform": "android"}}
+                """;
+        ResponseEntity<String> first = post(key, RIDER, beforeUpdate);
+        String afterUpdate = """
+                {"origin": {"lat": 52.5200066, "lon": 13.404954}, "target": {"lat": 52.3675734, "lon": 4.9041389},
+                 "client": {"appVersion": "4.3.0", "platform": "android"}}
+                """;
+
+        // when
+        ResponseEntity<String> repeat = post(key, RIDER, afterUpdate);
+
+        // then
+        assertThat(first.getStatusCode()).as(first.getBody()).isEqualTo(HttpStatus.CREATED);
+        assertThat(repeat.getStatusCode()).as(repeat.getBody()).isEqualTo(HttpStatus.CREATED);
+        assertThat(repeat.getBody()).isEqualTo(first.getBody());
+        assertThat(count("rides")).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("IT post() when a repeat comes from another platform should answer 422 and book nothing more")
+    void post_whenRepeatComesFromAnotherPlatform_shouldAnswerUnprocessableAndBookNothingMore() throws Exception {
+        // given
+        String key = UUID.randomUUID().toString();
+        String fromAndroid = """
+                {"origin": {"lat": 52.5200066, "lon": 13.404954}, "target": {"lat": 52.3675734, "lon": 4.9041389},
+                 "client": {"appVersion": "4.2.0", "platform": "android"}}
+                """;
+        post(key, RIDER, fromAndroid);
+        String fromIos = """
+                {"origin": {"lat": 52.5200066, "lon": 13.404954}, "target": {"lat": 52.3675734, "lon": 4.9041389},
+                 "client": {"appVersion": "4.2.0", "platform": "ios"}}
+                """;
+
+        // when
+        ResponseEntity<String> response = post(key, RIDER, fromIos);
+
+        // then
+        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(objectMapper.readTree(response.getBody()).get("type").asText())
+                .isEqualTo(io.github.dmitriyiliyov.idempify.http.ProblemTypes.IDEMPOTENCY_KEY_REUSE.toString());
+        assertThat(count("rides")).isEqualTo(1L);
+    }
+
+    @Test
     @DisplayName("IT post() when the user is unknown should answer 401 and leave no idempotency record")
     void post_whenUserIsUnknown_shouldAnswerUnauthorizedAndLeaveNoIdempotencyRecord() throws Exception {
         // when
