@@ -298,8 +298,23 @@ executable jar - and drive them over HTTP.
 - ✅ A booked ride end to end - its receipt in the receipt service's database
 - ✅ The reaper - expired records deleted, live and in-process ones kept
 
-`./mvnw -pl :load-tests gatling:test` runs the Gatling simulation against a running stack: ten bookings a second
-for a minute, a fifth of them repeated under the same key and checked against their first answer.
+`./mvnw -pl :load-tests gatling:test` runs the Gatling simulation against a running stack using the default constant-load profile: ten bookings a second for a minute, a fifth of them repeated under the same key and checked against their first answer.
+
+For a step-load test, use `-Dprofile=step` to increase the booking rate level by level:
+```bash
+./mvnw -pl :load-tests gatling:test \
+  -Dprofile=step \
+  -DstepUsersPerSecond=5 \
+  -Dsteps=5 \
+  -DstepSeconds=30
+```
+The step-load profile accepts:
+- `profile`: `constant` (default) or `step`
+- `stepUsersPerSecond`: users-per-second increment and starting rate (default `5`)
+- `steps`: number of load levels (default `5`)
+- `stepSeconds`: duration of each level in seconds (default `30`)
+
+The existing constant-load profile remains unchanged.
 
 ## 📦 Modules
 
