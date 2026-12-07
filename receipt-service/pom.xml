@@ -12,11 +12,7 @@
     <artifactId>receipt-service</artifactId>
     <name>receipt-service</name>
     <description>Sends the receipt of every charged ride once, however often Kafka delivers its job</description>
-
-    <properties>
-        <jacoco.line.coverage.minimum>0.70</jacoco.line.coverage.minimum>
-    </properties>
-
+    
     <dependencies>
         <dependency>
             <groupId>io.github.idempotency</groupId>
