@@ -13,6 +13,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -169,6 +170,60 @@ class RideRepositoryIntegrationTest {
         // when / then
         assertThatThrownBy(() -> tested.markCharged(404L, "ch_123", CHARGED_AT))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+
+    @Test
+    @DisplayName("IT cancel() when the ride belongs to the user and is active should record cancellation")
+    void cancel_whenRideBelongsToUserAndIsActive_shouldRecordCancellation() {
+        // given
+        Ride stored = tested.insertIfAbsent(newRide(KEY)).orElseThrow();
+        Instant cancelledAt = Instant.parse("2026-12-07T10:00:00Z");
+
+        // when
+        Optional<Ride> cancelled = tested.cancel(stored.id(), userId, cancelledAt);
+
+        // then
+        assertThat(cancelled).hasValueSatisfying(ride -> {
+            assertThat(ride.id()).isEqualTo(stored.id());
+            assertThat(ride.cancelledAt()).isEqualTo(cancelledAt);
+            assertThat(ride.isCancelled()).isTrue();
+        });
+        assertThat(tested.findByIdempotencyKey(KEY)).contains(cancelled.orElseThrow());
+    }
+
+    @Test
+    @DisplayName("IT cancel() when the ride belongs to another user should return empty")
+    void cancel_whenRideBelongsToAnotherUser_shouldReturnEmpty() {
+        // given
+        Ride stored = tested.insertIfAbsent(newRide(KEY)).orElseThrow();
+        Instant cancelledAt = Instant.parse("2026-12-07T10:00:00Z");
+
+        // when
+        Optional<Ride> cancelled = tested.cancel(stored.id(), userId + 1, cancelledAt);
+
+        // then
+        assertThat(cancelled).isEmpty();
+        assertThat(tested.findByIdempotencyKey(KEY)).contains(stored);
+    }
+
+    @Test
+    @DisplayName("IT cancel() when the ride is already cancelled should return empty and preserve its timestamp")
+    void cancel_whenRideIsAlreadyCancelled_shouldReturnEmptyAndPreserveTimestamp() {
+        // given
+        Ride stored = tested.insertIfAbsent(newRide(KEY)).orElseThrow();
+        Instant firstCancellation = Instant.parse("2026-12-07T10:00:00Z");
+        tested.cancel(stored.id(), userId, firstCancellation);
+
+        // when
+        Optional<Ride> cancelledAgain = tested.cancel(
+                stored.id(), userId, firstCancellation.plusSeconds(60)
+        );
+
+        // then
+        assertThat(cancelledAgain).isEmpty();
+        assertThat(tested.findByIdempotencyKey(KEY))
+                .hasValueSatisfying(ride -> assertThat(ride.cancelledAt()).isEqualTo(firstCancellation));
     }
 
     private NewRide newRide(UUID key) {

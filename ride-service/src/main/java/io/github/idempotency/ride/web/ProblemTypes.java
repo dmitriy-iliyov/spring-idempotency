@@ -25,6 +25,10 @@ public final class ProblemTypes {
 
     public static final URI BOOKING_EXPIRED = URI.create(BASE + "booking-expired");
 
+    public static final URI RIDE_NOT_FOUND = URI.create(BASE + "ride-not-found");
+
+    public static final URI RIDE_ALREADY_CANCELLED = URI.create(BASE + "ride-already-cancelled");
+
     public static final URI INTERNAL_ERROR = URI.create(BASE + "internal-error");
 
     private ProblemTypes() {}

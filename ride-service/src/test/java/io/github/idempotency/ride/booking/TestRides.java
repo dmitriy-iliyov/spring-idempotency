@@ -22,10 +22,10 @@ final class TestRides {
     }
 
     static Ride uncharged(long id) {
-        return new Ride(id, USER.id(), KEY, ORIGIN, TARGET, 2000L, "usd", null, null, CREATED_AT);
+        return new Ride(id, USER.id(), KEY, ORIGIN, TARGET, 2000L, "usd", null, null, CREATED_AT, null);
     }
 
     static Ride charged(long id, String chargeId) {
-        return new Ride(id, USER.id(), KEY, ORIGIN, TARGET, 2000L, "usd", chargeId, CHARGED_AT, CREATED_AT);
+        return new Ride(id, USER.id(), KEY, ORIGIN, TARGET, 2000L, "usd", chargeId, CHARGED_AT, CREATED_AT, null);
     }
 }

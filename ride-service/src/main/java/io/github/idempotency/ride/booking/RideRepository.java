@@ -15,7 +15,7 @@ public class RideRepository {
 
     private static final String COLUMNS = """
             id, user_id, idempotency_key, origin_lat, origin_lon, target_lat, target_lon, amount, currency,
-            stripe_charge_id, charged_at, created_at
+            stripe_charge_id, charged_at, created_at, cancelled_at
             """;
 
     private static final RowMapper<Ride> ROW_MAPPER = (rs, rowNum) -> new Ride(
@@ -28,7 +28,8 @@ public class RideRepository {
             rs.getString("currency"),
             rs.getString("stripe_charge_id"),
             toInstant(rs.getTimestamp("charged_at")),
-            toInstant(rs.getTimestamp("created_at"))
+            toInstant(rs.getTimestamp("created_at")),
+            toInstant(rs.getTimestamp("cancelled_at"))
     );
 
     private final JdbcClient jdbc;
@@ -63,6 +64,37 @@ public class RideRepository {
     Optional<Ride> findByIdempotencyKey(UUID idempotencyKey) {
         return jdbc.sql("SELECT " + COLUMNS + " FROM rides WHERE idempotency_key = ?")
                 .param(idempotencyKey)
+                .query(ROW_MAPPER)
+                .optional();
+    }
+
+    /**
+     * Cancels a ride only when it belongs to the given user and has not already been cancelled.
+     *
+     * @return the cancelled ride, or empty when the ride was not eligible for cancellation
+     */
+    Optional<Ride> cancel(long rideId, long userId, Instant cancelledAt) {
+        return jdbc.sql("""
+                        UPDATE rides
+                        SET cancelled_at = :cancelledAt
+                        WHERE id = :id
+                          AND user_id = :userId
+                          AND cancelled_at IS NULL
+                        RETURNING
+                        """ + COLUMNS)
+                .param("cancelledAt", Timestamp.from(cancelledAt))
+                .param("id", rideId)
+                .param("userId", userId)
+                .query(ROW_MAPPER)
+                .optional();
+    }
+
+    /**
+     * Finds a ride only when it belongs to the given user.
+     */
+    Optional<Ride> findByIdAndUserId(long rideId, long userId) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM rides WHERE id = ? AND user_id = ?")
+                .params(rideId, userId)
                 .query(ROW_MAPPER)
                 .optional();
     }

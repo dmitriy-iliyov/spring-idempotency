@@ -15,6 +15,7 @@ import java.time.Instant;
  * @param stripeChargeId the Stripe charge that paid the fare
  * @param chargedAt      when the charge was recorded
  * @param createdAt      when the ride was booked
+ * @param cancelledAt    when the ride was cancelled, or null while active
  */
 @Schema(description = "Booked and charged ride")
 public record RideResponse(
@@ -48,7 +49,11 @@ public record RideResponse(
 
         @Schema(description = "When the ride was booked", example = "2026-11-18T10:15:29Z",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        Instant createdAt
+        Instant createdAt,
+
+        @Schema(description = "When the ride was cancelled; null while active",
+                example = "2026-11-18T11:15:30Z")
+        Instant cancelledAt
 ) {
 
     static RideResponse from(Ride ride) {
@@ -60,7 +65,8 @@ public record RideResponse(
                 ride.currency(),
                 ride.stripeChargeId(),
                 ride.chargedAt(),
-                ride.createdAt()
+                ride.createdAt(),
+                ride.cancelledAt()
         );
     }
 }

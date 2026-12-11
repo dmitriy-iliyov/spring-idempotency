@@ -31,4 +31,8 @@ public record Ride(long id,
     public boolean isCharged() {
         return stripeChargeId != null;
     }
+
+    public boolean isCancelled() {
+        return cancelledAt != null;
+    }
 }

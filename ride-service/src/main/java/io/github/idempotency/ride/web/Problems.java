@@ -110,6 +110,28 @@ final class Problems {
         );
     }
 
+    static ProblemDetail rideNotFound(String instance, Instant timestamp) {
+        return problem(
+                HttpStatus.NOT_FOUND,
+                ProblemTypes.RIDE_NOT_FOUND,
+                "Ride not found",
+                "The ride does not exist or does not belong to the requesting user.",
+                instance,
+                timestamp
+        );
+    }
+
+    static ProblemDetail rideAlreadyCancelled(String instance, Instant timestamp) {
+        return problem(
+                HttpStatus.CONFLICT,
+                ProblemTypes.RIDE_ALREADY_CANCELLED,
+                "Ride already cancelled",
+                "The ride has already been cancelled.",
+                instance,
+                timestamp
+        );
+    }
+
     static ProblemDetail internalError(String instance, Instant timestamp) {
         return problem(
                 HttpStatus.INTERNAL_SERVER_ERROR,

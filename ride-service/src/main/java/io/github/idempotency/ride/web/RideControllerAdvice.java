@@ -3,6 +3,8 @@ package io.github.idempotency.ride.web;
 import io.github.idempotency.ride.booking.BookingExpiredException;
 import io.github.idempotency.ride.booking.IdempotencyKeyReusedException;
 import io.github.idempotency.ride.booking.RideController;
+import io.github.idempotency.ride.booking.RideNotFoundException;
+import io.github.idempotency.ride.booking.RideAlreadyCancelledException;
 import io.github.idempotency.ride.stripe.PaymentDeclinedException;
 import io.github.idempotency.ride.stripe.PaymentFailedException;
 import io.github.idempotency.ride.stripe.PaymentProviderException;
@@ -74,6 +76,24 @@ public class RideControllerAdvice extends ResponseEntityExceptionHandler {
     public ProblemDetail handleBookingExpiredException(BookingExpiredException exception, HttpServletRequest request) {
         log.debug("Booking expired for {}", request.getRequestURI());
         return Problems.bookingExpired(exception.getMessage(), request.getRequestURI(), clock.instant());
+    }
+
+    @ExceptionHandler(RideNotFoundException.class)
+    public ProblemDetail handleRideNotFoundException(
+            RideNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        log.debug("Ride not found for {}", request.getRequestURI());
+        return Problems.rideNotFound(request.getRequestURI(), clock.instant());
+    }
+
+    @ExceptionHandler(RideAlreadyCancelledException.class)
+    public ProblemDetail handleRideAlreadyCancelledException(
+            RideAlreadyCancelledException exception,
+            HttpServletRequest request
+    ) {
+        log.debug("Ride already cancelled for {}", request.getRequestURI());
+        return Problems.rideAlreadyCancelled(request.getRequestURI(), clock.instant());
     }
 
     @ExceptionHandler(Exception.class)

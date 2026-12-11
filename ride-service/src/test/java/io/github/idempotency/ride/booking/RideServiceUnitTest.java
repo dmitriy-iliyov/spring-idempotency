@@ -139,7 +139,7 @@ class RideServiceUnitTest {
     void create_whenUnchargedRideIsOlderThanChargeWindow_shouldRefuseToChargeIt() {
         // given
         Ride old = new Ride(7L, USER.id(), KEY, ORIGIN, TARGET, 2000L, "usd", null, null,
-                CHARGED_AT.minus(RideService.CHARGE_WINDOW).minusSeconds(1));
+                CHARGED_AT.minus(RideService.CHARGE_WINDOW).minusSeconds(1), null);
         when(rideRepository.insertIfAbsent(any(NewRide.class))).thenReturn(Optional.empty());
         when(rideRepository.findByIdempotencyKey(KEY)).thenReturn(Optional.of(old));
 
@@ -155,7 +155,7 @@ class RideServiceUnitTest {
     void create_whenUnchargedRideIsAtEndOfChargeWindow_shouldStillChargeIt() {
         // given
         Ride atEdge = new Ride(7L, USER.id(), KEY, ORIGIN, TARGET, 2000L, "usd", null, null,
-                CHARGED_AT.minus(RideService.CHARGE_WINDOW));
+                CHARGED_AT.minus(RideService.CHARGE_WINDOW), null);
         when(rideRepository.insertIfAbsent(any(NewRide.class))).thenReturn(Optional.empty());
         when(rideRepository.findByIdempotencyKey(KEY)).thenReturn(Optional.of(atEdge));
         when(stripe.charge("cus_rider", 2000L, "usd", "Ride 7", KEY)).thenReturn("ch_123");
