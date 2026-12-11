@@ -18,27 +18,33 @@ class RecordingRideClient extends RideClient {
         super(new SimulatorProperties(
                 "http://localhost:8080",
                 List.of("rider@example.com"),
-                0.3
+                0.3,
+                SimulatorProperties.Scenario.LOST_ANSWER,
+                5
         ));
     }
 
-    RecordingRideClient answering(BookingAnswer answer) {
+    synchronized RecordingRideClient answering(BookingAnswer answer) {
         script.add(answer);
         return this;
     }
 
-    List<Attempt> attempts() {
-        return attempts;
+    synchronized List<Attempt> attempts() {
+        return List.copyOf(attempts);
+    }
+
+    protected synchronized void recordBookAttempt(String rider, UUID idempotencyKey, String body) {
+        attempts.add(new Attempt(rider, idempotencyKey, body, false));
     }
 
     @Override
-    public BookingAnswer book(String rider, UUID idempotencyKey, String body) {
-        attempts.add(new Attempt(rider, idempotencyKey, body, false));
+    public synchronized BookingAnswer book(String rider, UUID idempotencyKey, String body) {
+        recordBookAttempt(rider, idempotencyKey, body);
         return script.isEmpty() ? new BookingAnswer(409, "{}") : script.poll();
     }
 
     @Override
-    public void bookAndHangUp(String rider, UUID idempotencyKey, String body) {
+    public synchronized void bookAndHangUp(String rider, UUID idempotencyKey, String body) {
         attempts.add(new Attempt(rider, idempotencyKey, body, true));
     }
 

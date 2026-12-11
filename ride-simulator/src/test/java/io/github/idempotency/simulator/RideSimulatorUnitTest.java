@@ -17,7 +17,9 @@ class RideSimulatorUnitTest {
     private static final SimulatorProperties PROPERTIES = new SimulatorProperties(
             "http://localhost:8080",
             List.of("first@example.com", "second@example.com"),
-            0.3
+            0.3,
+            SimulatorProperties.Scenario.LOST_ANSWER,
+            5
     );
     private static final BookingAnswer BOOKED = new BookingAnswer(201, "{\"id\":7}");
     private static final BookingAnswer IN_PROCESS = new BookingAnswer(409, "{}");
@@ -235,7 +237,9 @@ class RideSimulatorUnitTest {
         SimulatorProperties properties = new SimulatorProperties(
                 PROPERTIES.baseUrl(),
                 PROPERTIES.riders(),
-                failureRate
+                failureRate,
+                PROPERTIES.scenario(),
+                PROPERTIES.duplicates()
         );
 
         return new RideSimulator(client, properties, stats,

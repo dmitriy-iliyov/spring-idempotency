@@ -30,10 +30,13 @@ class RideSimulatorApplicationIntegrationTest {
     void context_whenStartedWithDefaults_shouldWireSimulatorAgainstLocalRideService() {
         // then
         assertThat(context.getBean(RideSimulator.class)).isNotNull();
+        assertThat(context.getBean(DuplicateBurst.class)).isNotNull();
         assertThat(context.getBean(SimulatorProperties.class)).isEqualTo(new SimulatorProperties(
                 "http://localhost:8080",
                 List.of("local.user@example.com", "second.user@example.com", "third.user@example.com"),
-                0.3
+                0.3,
+                SimulatorProperties.Scenario.LOST_ANSWER,
+                5
         ));
         assertThat(context.getBeansOfType(SimulatorRunner.class)).isEmpty();
     }

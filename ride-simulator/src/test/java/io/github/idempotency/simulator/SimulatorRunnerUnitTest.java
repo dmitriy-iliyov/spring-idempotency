@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,16 +16,46 @@ class SimulatorRunnerUnitTest {
 
     @Test
     @Timeout(10)
-    @DisplayName("UT run() should keep booking until its thread is interrupted")
-    void run_whenStarted_shouldKeepBookingUntilThreadIsInterrupted() {
+    @DisplayName("UT run() when scenario is lost-answer should keep booking until its thread is interrupted")
+    void run_whenScenarioIsLostAnswer_shouldKeepBookingUntilThreadIsInterrupted() {
         // given
-        CountingSimulator simulator = new CountingSimulator(3);
-        SimulatorRunner tested = new SimulatorRunner(simulator);
+        SimulatorProperties properties = properties(SimulatorProperties.Scenario.LOST_ANSWER);
+        CountingSimulator simulator = new CountingSimulator(properties, 3);
+        CountingBurst burst = new CountingBurst(properties, 3);
+        SimulatorRunner tested = new SimulatorRunner(simulator, burst, properties);
 
         // when / then
         assertThatThrownBy(tested::run).isInstanceOf(InterruptedException.class);
         assertThat(simulator.bookings()).isEqualTo(3);
+        assertThat(burst.bursts()).isZero();
         assertThat(Thread.interrupted()).isFalse();
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("UT run() when scenario is concurrent-duplicates should keep bursting until its thread is interrupted")
+    void run_whenScenarioIsConcurrentDuplicates_shouldKeepBurstingUntilThreadIsInterrupted() {
+        // given
+        SimulatorProperties properties = properties(SimulatorProperties.Scenario.CONCURRENT_DUPLICATES);
+        CountingSimulator simulator = new CountingSimulator(properties, 3);
+        CountingBurst burst = new CountingBurst(properties, 3);
+        SimulatorRunner tested = new SimulatorRunner(simulator, burst, properties);
+
+        // when / then
+        assertThatThrownBy(tested::run).isInstanceOf(InterruptedException.class);
+        assertThat(burst.bursts()).isEqualTo(3);
+        assertThat(simulator.bookings()).isZero();
+        assertThat(Thread.interrupted()).isFalse();
+    }
+
+    private static SimulatorProperties properties(SimulatorProperties.Scenario scenario) {
+        return new SimulatorProperties(
+                "http://localhost:8080",
+                List.of("a@example.com"),
+                0.3,
+                scenario,
+                5
+        );
     }
 
     /**
@@ -35,18 +66,11 @@ class SimulatorRunnerUnitTest {
         private final int interruptOn;
         private final AtomicInteger bookings = new AtomicInteger();
 
-        private CountingSimulator(int interruptOn) {
-            super(
-                    new RecordingRideClient(),
-                    new SimulatorProperties(
-                            "http://localhost:8080",
-                            List.of("a@example.com"),
-                            0.3
-                    ),
-                    new SimulatorStats()
-            );
+        private CountingSimulator(SimulatorProperties properties, int interruptOn) {
+            super(new RecordingRideClient(), properties, new SimulatorStats());
             this.interruptOn = interruptOn;
         }
+
         int bookings() {
             return bookings.get();
         }
@@ -57,6 +81,32 @@ class SimulatorRunnerUnitTest {
                 Thread.currentThread().interrupt();
             }
             return Optional.empty();
+        }
+    }
+
+    /**
+     * Fires nothing; interrupts its own thread on the burst it is told to, as a stop signal would.
+     */
+    private static final class CountingBurst extends DuplicateBurst {
+
+        private final int interruptOn;
+        private final AtomicInteger bursts = new AtomicInteger();
+
+        private CountingBurst(SimulatorProperties properties, int interruptOn) {
+            super(new RecordingRideClient(), properties, new SimulatorStats());
+            this.interruptOn = interruptOn;
+        }
+
+        int bursts() {
+            return bursts.get();
+        }
+
+        @Override
+        public BurstOutcome burstOnce() {
+            if (bursts.incrementAndGet() == interruptOn) {
+                Thread.currentThread().interrupt();
+            }
+            return new BurstOutcome(UUID.randomUUID(), 1, 0, 4, true, 0);
         }
     }
 }

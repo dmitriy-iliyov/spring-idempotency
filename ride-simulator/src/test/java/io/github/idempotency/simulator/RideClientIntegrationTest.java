@@ -52,7 +52,9 @@ class RideClientIntegrationTest {
         tested = new RideClient(new SimulatorProperties(
                 "http://localhost:%d".formatted(server.getAddress().getPort()),
                 List.of("rider@example.com"),
-                0.3
+                0.3,
+                SimulatorProperties.Scenario.LOST_ANSWER,
+                5
         ));
     }
 

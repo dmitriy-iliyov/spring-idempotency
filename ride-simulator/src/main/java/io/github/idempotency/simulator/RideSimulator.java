@@ -58,9 +58,9 @@ public class RideSimulator {
      */
     public Optional<BookingAnswer> bookOnce() {
         stats.recordBooking();
-        String rider = properties.riders().get(random.nextInt(properties.riders().size()));
+        String rider = randomRider(properties, random);
         UUID key = UUID.randomUUID();
-        String body = randomRide();
+        String body = randomRide(random);
         boolean loseFirstAnswer = random.nextDouble() < properties.failureRate();
         Duration backoff = FIRST_BACKOFF;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -89,11 +89,15 @@ public class RideSimulator {
         return Optional.empty();
     }
 
-    private String randomRide() {
-        return "{\"origin\": %s, \"target\": %s}".formatted(randomPoint(), randomPoint());
+    static String randomRider(SimulatorProperties properties, RandomGenerator random) {
+        return properties.riders().get(random.nextInt(properties.riders().size()));
     }
 
-    private String randomPoint() {
+    static String randomRide(RandomGenerator random) {
+        return "{\"origin\": %s, \"target\": %s}".formatted(randomPoint(random), randomPoint(random));
+    }
+
+    private static String randomPoint(RandomGenerator random) {
         double lat = random.nextDouble(-60, 60);
         double lon = random.nextDouble(-180, 180);
         return String.format(Locale.ROOT, "{\"lat\": %.7f, \"lon\": %.7f}", lat, lon);

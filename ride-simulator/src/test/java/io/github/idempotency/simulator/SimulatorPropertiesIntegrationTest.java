@@ -27,7 +27,9 @@ class SimulatorPropertiesIntegrationTest {
             assertThat(context.getBean(SimulatorProperties.class)).isEqualTo(new SimulatorProperties(
                     "http://localhost:8080",
                     List.of("local.user@example.com", "second.user@example.com", "third.user@example.com"),
-                    0.3
+                    0.3,
+                    SimulatorProperties.Scenario.LOST_ANSWER,
+                    5
             ));
         });
     }
@@ -38,14 +40,18 @@ class SimulatorPropertiesIntegrationTest {
         runner.withPropertyValues(
                 "simulator.base-url=http://ride-service:8080",
                 "simulator.riders=one@example.com,two@example.com",
-                "simulator.failure-rate=0.5"
+                "simulator.failure-rate=0.5",
+                "simulator.scenario=concurrent-duplicates",
+                "simulator.duplicates=3"
         ).run(context -> {
             // then
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(SimulatorProperties.class)).isEqualTo(new SimulatorProperties(
                     "http://ride-service:8080",
                     List.of("one@example.com", "two@example.com"),
-                    0.5
+                    0.5,
+                    SimulatorProperties.Scenario.CONCURRENT_DUPLICATES,
+                    3
             ));
         });
     }
@@ -69,6 +75,18 @@ class SimulatorPropertiesIntegrationTest {
             assertThat(context.getStartupFailure())
                     .rootCause()
                     .hasMessageContaining("failureRate");
+        });
+    }
+
+    @Test
+    @DisplayName("IT context when duplicates is less than two should fail to start naming the property")
+    void context_whenDuplicatesIsLessThanTwo_shouldFailToStartNamingProperty() {
+        runner.withPropertyValues("simulator.duplicates=1").run(context -> {
+            // then
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                    .rootCause()
+                    .hasMessageContaining("duplicates");
         });
     }
 
