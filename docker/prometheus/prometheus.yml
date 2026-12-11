@@ -7,3 +7,8 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["ride-service:8080"]
+
+  - job_name: receipt-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["receipt-service:8081"]
