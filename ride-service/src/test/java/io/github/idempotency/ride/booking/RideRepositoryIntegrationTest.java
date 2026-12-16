@@ -172,7 +172,6 @@ class RideRepositoryIntegrationTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
-
     @Test
     @DisplayName("IT cancel() when the ride belongs to the user and is active should record cancellation")
     void cancel_whenRideBelongsToUserAndIsActive_shouldRecordCancellation() {

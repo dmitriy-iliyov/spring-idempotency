@@ -16,6 +16,7 @@ import java.util.UUID;
  * @param stripeChargeId the Stripe charge that paid the fare; {@code null} until the charge is confirmed
  * @param chargedAt      when the charge was recorded; {@code null} exactly when {@code stripeChargeId} is
  * @param createdAt      when the ride was booked
+ * @param cancelledAt    when the ride was cancelled; {@code null} while it is active
  */
 public record Ride(long id,
                    long userId,
@@ -26,7 +27,8 @@ public record Ride(long id,
                    String currency,
                    String stripeChargeId,
                    Instant chargedAt,
-                   Instant createdAt) {
+                   Instant createdAt,
+                   Instant cancelledAt) {
 
     public boolean isCharged() {
         return stripeChargeId != null;
