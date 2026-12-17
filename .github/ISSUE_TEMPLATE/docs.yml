@@ -1,0 +1,27 @@
+name: Docs
+description: Report missing, unclear or incorrect information in the README, CONTRIBUTING or API docs.
+title: "Idempotency Key Pattern - [Docs]: "
+labels:
+  - documentation
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Documentation link
+      description: Link to the page or section that needs an update.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+      description: Describe what you expected to find and where you got stuck.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested wording
+      description: Share a clearer explanation, corrected command or example if you have one.
