@@ -91,7 +91,7 @@ own APIs, and the one this service uses on its booking endpoint.
 
 | Service | Listens to | Does | Built on |
 |---------|------------|------|----------|
-| `ride-service` | HTTP `POST /api/v1/rides` | Books a ride, charges it through Stripe, stages the receipt job | idempify (`@Idempotent`, PostgreSQL store, Redis cache, metrics), oncebox outbox |
+| `ride-service` | HTTP `POST /api/v1/rides` and `POST /api/v1/rides/{id}/cancel` | Books a ride, charges it through Stripe, stages the receipt job and handles cancellations | idempify (`@Idempotent`, PostgreSQL store, Redis cache, metrics), oncebox outbox |
 | `receipt-service` | Kafka `ride-receipts` | Keeps and sends the receipt of a charged ride, once per ride | oncebox inbox |
 | `ride-simulator` | - | Books rides the way a mobile client on a bad network does | - |
 
@@ -122,6 +122,15 @@ repeat takes the key over and runs the booking again, and every step is safe to 
 its key, Stripe answers the same key with the same charge, and a charge already recorded is not recorded twice.
 A completed answer stays replayable for 24 hours.
 
+### Cancelling a ride - `ride-service`
+
+Send `POST /api/v1/rides/{id}/cancel` with the rider's `Authorization` header, a new UUID in `Idempotency-Key`
+and a JSON body such as `{"reason": "Change of plans"}`. Keep that key for retries of the same cancellation.
+
+idempify's `TRANSACTIONAL_BLOCKING` processor commits the key claim, cancellation, audit record and response
+in a single transaction. If a duplicate arrives under the same key before that transaction commits, it waits
+and receives the same `200` response, including the original `cancelledAt` timestamp.
+
 ## 🛡️ Guarantees
 
 | Hop | Guarantee | How |
@@ -148,6 +157,13 @@ Receipts carry no ordering guarantee across rides; each ride has exactly one.
 | Stripe failed the charge for good | `502` `payment-failed` | The same `502`, replayed |
 | Stripe unreachable, rate limited or still busy with the key | `503` `payment-provider-unavailable` | A new attempt, charged under the same Stripe key |
 | A ride left uncharged for more than 23 hours | `409` `booking-expired` | The same; book again under a new key |
+
+Cancellation has two additional refusals.
+
+| What happened | Answer |
+|---------------|--------|
+| The ride does not exist or belongs to another rider | `404` `ride-not-found` |
+| The ride was already cancelled under a different key | `409` `ride-already-cancelled` |
 
 On the receipt side a job that fails is retried three times, a second apart, and then moved to the
 `ride-receipts-dlt` topic with nothing kept, so it can be inspected and replayed. On the ride side a job Kafka
