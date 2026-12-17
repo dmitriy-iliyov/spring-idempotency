@@ -1,5 +1,7 @@
 package io.github.idempotency.ride.config;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.idempotency.ride.support.RequiresDocker;
 import io.github.idempotency.ride.support.TestInfrastructure;
 import org.junit.jupiter.api.DisplayName;
@@ -57,6 +59,20 @@ class ActuatorIntegrationTest {
         assertThat(health.getBody()).contains("\"status\":\"UP\"");
         assertThat(liveness.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(readiness.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    @DisplayName("IT info should report the build version, artifact and time")
+    void info_shouldReportBuildVersionArtifactAndTime() throws Exception {
+        // when
+        ResponseEntity<String> info = rest.getForEntity("/actuator/info", String.class);
+
+        // then
+        assertThat(info.getStatusCode()).as(info.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode build = new ObjectMapper().readTree(info.getBody()).path("build");
+        assertThat(build.path("version").asText()).isNotBlank();
+        assertThat(build.path("artifact").asText()).isEqualTo("ride-service");
+        assertThat(build.path("time").asText()).isNotBlank();
     }
 
     @Test
