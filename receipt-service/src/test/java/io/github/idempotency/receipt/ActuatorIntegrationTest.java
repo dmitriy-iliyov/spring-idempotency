@@ -1,5 +1,6 @@
 package io.github.idempotency.receipt;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.idempotency.receipt.support.ReceiptJobs;
 import io.github.idempotency.receipt.support.ReceiptServiceIntegrationTest;
@@ -33,6 +34,20 @@ class ActuatorIntegrationTest extends ReceiptServiceIntegrationTest {
         assertThat(health.getBody()).contains("\"status\":\"UP\"");
         assertThat(liveness.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(readiness.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    @DisplayName("IT info should report the build version, artifact and time")
+    void info_shouldReportBuildVersionArtifactAndTime() throws Exception {
+        // when
+        ResponseEntity<String> info = rest.getForEntity("/actuator/info", String.class);
+
+        // then
+        assertThat(info.getStatusCode()).as(info.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode build = objectMapper.readTree(info.getBody()).path("build");
+        assertThat(build.path("version").asText()).isNotBlank();
+        assertThat(build.path("artifact").asText()).isEqualTo("receipt-service");
+        assertThat(build.path("time").asText()).isNotBlank();
     }
 
     @Test

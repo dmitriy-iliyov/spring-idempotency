@@ -160,6 +160,14 @@
                     <!-- the plain jar stays the main artifact, for the end-to-end tests to depend on -->
                     <classifier>exec</classifier>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
