@@ -43,6 +43,8 @@ logging:
       console: ecs
 
 oncebox:
+  schema:
+    mode: flyway
   # the inbox clean-up
   thread-pool-size: 1
   outbox:

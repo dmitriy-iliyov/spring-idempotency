@@ -1,6 +1,5 @@
 package io.github.idempotency.ride.config;
 
-import io.github.dmitriyiliyov.oncebox.starter.EnableOncebox;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +11,6 @@ import org.springframework.kafka.config.TopicBuilder;
  * tests, which leave configurations out, do not start it.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableOncebox
 public class OutboxConfig {
 
     static final String RECEIPTS_TOPIC = "ride-receipts";

@@ -104,6 +104,10 @@
         </dependency>
         <dependency>
             <groupId>io.github.dmitriy-iliyov</groupId>
+            <artifactId>oncebox-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.dmitriy-iliyov</groupId>
             <artifactId>oncebox-kafka</artifactId>
         </dependency>
         <dependency>

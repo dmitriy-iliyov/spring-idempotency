@@ -1,6 +1,5 @@
 package io.github.idempotency.receipt.config;
 
-import io.github.dmitriyiliyov.oncebox.starter.EnableOncebox;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +15,6 @@ import org.springframework.util.backoff.FixedBackOff;
  * The oncebox inbox, the topics it reads and writes, and what happens to a receipt job that keeps failing.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableOncebox
 public class InboxConfig {
 
     static final String RECEIPTS_TOPIC = "ride-receipts";

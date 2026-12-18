@@ -46,6 +46,8 @@ idempify:
         - client.appVersion
 
 oncebox:
+  schema:
+    mode: flyway
   # stuck-event recovery, clean-up, three dead letter jobs and one poller for the receipt jobs
   thread-pool-size: 6
   outbox:
