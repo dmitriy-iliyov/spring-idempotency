@@ -131,6 +131,21 @@ idempify's `TRANSACTIONAL_BLOCKING` processor commits the key claim, cancellatio
 in a single transaction. If a duplicate arrives under the same key before that transaction commits, it waits
 and receives the same `200` response, including the original `cancelledAt` timestamp.
 
+### idempify settings in `ride-service`
+
+These paths are relative to `idempify` in [application.yml](ride-service/src/main/resources/application.yml).
+See the [idempify 0.1.0 configuration reference](https://github.com/dmitriy-iliyov/idempify/tree/v0.1.0#configuration) for the other options.
+
+| Property | Value | Why |
+| --- | --- | --- |
+| `schema.mode` | `FLYWAY` | Flyway migrates the idempotency table alongside the application's schema. |
+| `cache.enabled` | `true` | Replays check the cache first and read the operation row on a miss. |
+| `cache.type` | `DISTRIBUTED` | Service instances share recorded responses through Redis. |
+| `cache.name` | `ride-service` | The cache name keeps this service's keys separate in Redis. |
+| `metrics.enabled` | `true` | Register the idempotency meters used by the dashboard. |
+| `response.excluded-headers` | `X-Correlation-Id` | A retry gets the correlation ID in its own logs. |
+| `fingerprint.canonicalizer.excluded-fields` | `client.appVersion` | An app update between a lost response and its retry leaves the ride fingerprint unchanged. |
+
 ## 🛡️ Guarantees
 
 | Hop | Guarantee | How |
