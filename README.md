@@ -12,7 +12,7 @@
 [![Redis](https://img.shields.io/badge/Redis-response%20cache-DC382D?logo=redis)](https://redis.io/)
 [![Kafka](https://img.shields.io/badge/Kafka-at--least--once-black?logo=apachekafka)](https://kafka.apache.org/)
 [![Built on idempify](https://img.shields.io/badge/built%20on-idempify%200.1.0-6f42c1)](https://github.com/dmitriy-iliyov/idempify)
-[![Built on oncebox](https://img.shields.io/badge/built%20on-oncebox%202.0.0-6f42c1)](https://github.com/dmitriy-iliyov/oncebox)
+[![Built on oncebox](https://img.shields.io/badge/built%20on-oncebox%202.0.1-6f42c1)](https://github.com/dmitriy-iliyov/oncebox)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 </div>
@@ -33,7 +33,7 @@ still running is told so instead of running beside it.
 > refuses a repeat with another body. ride-service puts `@Idempotent` on its booking endpoint, keeps the
 > recorded answers in Redis in front of the store and counts every outcome in Micrometer. Configuration
 > reference: [idempify documentation](https://github.com/dmitriy-iliyov/idempify#readme). Receipts travel through
-> the [oncebox](https://github.com/dmitriy-iliyov/oncebox) `2.0.0` - Spring Boot Outbox and Inbox Starter.
+> the [oncebox](https://github.com/dmitriy-iliyov/oncebox) `2.0.1` - Spring Boot Outbox and Inbox Starter.
 
 ## 📑 Contents
 
