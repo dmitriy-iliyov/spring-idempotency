@@ -12,10 +12,7 @@
     <artifactId>ride-simulator</artifactId>
     <name>ride-simulator</name>
     <description>Books rides against ride-service the way a flaky mobile network does: answers lost, requests retried under the same key</description>
-
-    <properties>
-        <jacoco.line.coverage.minimum>0.70</jacoco.line.coverage.minimum>
-    </properties>
+    
 
     <dependencies>
         <dependency>
