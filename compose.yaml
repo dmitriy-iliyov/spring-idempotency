@@ -96,6 +96,17 @@ services:
       kafka:
         condition: service_healthy
 
+  ride-simulator:
+    profiles: [simulator]
+    build:
+      context: .
+      dockerfile: ride-simulator/Dockerfile
+    environment:
+      SIMULATOR_BASE_URL: http://ride-service:8080
+    depends_on:
+      ride-service:
+        condition: service_started
+
   prometheus:
     profiles: [observability]
     image: prom/prometheus:v3.15.1
