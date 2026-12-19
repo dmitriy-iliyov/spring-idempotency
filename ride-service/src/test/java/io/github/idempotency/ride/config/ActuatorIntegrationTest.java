@@ -79,6 +79,20 @@ class ActuatorIntegrationTest {
                 .contains("application=\"ride-service\"");
     }
 
+    @Test
+    @DisplayName("IT prometheus when the reaper starts should expose both deletion reasons")
+    void prometheus_whenReaperStarts_shouldExposeBothDeletionReasons() {
+        // when
+        ResponseEntity<String> scrape = rest.getForEntity("/actuator/prometheus", String.class);
+
+        // then
+        assertThat(scrape.getStatusCode()).as(scrape.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(scrape.getBody())
+                .contains("# TYPE rides_reaper_deleted_total counter")
+                .containsPattern("rides_reaper_deleted_total\\{[^}]*reason=\"expired\"[^}]*} [0-9]")
+                .containsPattern("rides_reaper_deleted_total\\{[^}]*reason=\"stuck\"[^}]*} [0-9]");
+    }
+
     private void book() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

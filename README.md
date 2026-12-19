@@ -209,6 +209,12 @@ worked on is never touched, and a retry after its record is gone is a first atte
 while Stripe answers the same key with the same charge. The rides themselves keep their key for good, which is what
 lets a repeat that arrives after its record expired find its ride instead of booking a new one.
 
+The reaper also exports its deletion counts so cleanup activity can be monitored. The `rides.reaper.deleted`
+Micrometer counter appears at `/actuator/prometheus` as `rides_reaper_deleted_total`, tagged with
+`reason="expired"` or `reason="stuck"`. Both counters start at zero and accumulate the rows deleted by each
+successful batch, including batches completed before a later failure. They reset when the service restarts.
+Tests cover batched, repeated and empty sweeps, partial failures, and both reason labels in the Prometheus endpoint.
+
 ## 🚀 Quick start
 
 You need **Java 21** and **Docker**. The Maven wrapper brings Maven.
