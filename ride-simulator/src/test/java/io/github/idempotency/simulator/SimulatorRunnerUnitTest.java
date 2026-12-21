@@ -22,7 +22,8 @@ class SimulatorRunnerUnitTest {
         SimulatorProperties properties = properties(SimulatorProperties.Scenario.LOST_ANSWER);
         CountingSimulator simulator = new CountingSimulator(properties, 3);
         CountingBurst burst = new CountingBurst(properties, 3);
-        SimulatorRunner tested = new SimulatorRunner(simulator, burst, properties);
+        SimulatorRunner tested = new SimulatorRunner(simulator, burst, new ChangedBodyScenario(
+                new RecordingRideClient(), properties, new SimulatorStats()), properties);
 
         // when / then
         assertThatThrownBy(tested::run).isInstanceOf(InterruptedException.class);
@@ -39,7 +40,8 @@ class SimulatorRunnerUnitTest {
         SimulatorProperties properties = properties(SimulatorProperties.Scenario.CONCURRENT_DUPLICATES);
         CountingSimulator simulator = new CountingSimulator(properties, 3);
         CountingBurst burst = new CountingBurst(properties, 3);
-        SimulatorRunner tested = new SimulatorRunner(simulator, burst, properties);
+        SimulatorRunner tested = new SimulatorRunner(simulator, burst, new ChangedBodyScenario(
+                new RecordingRideClient(), properties, new SimulatorStats()), properties);
 
         // when / then
         assertThatThrownBy(tested::run).isInstanceOf(InterruptedException.class);

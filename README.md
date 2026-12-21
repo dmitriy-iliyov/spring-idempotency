@@ -294,6 +294,10 @@ java -jar ride-simulator/target/ride-simulator-0.2.0.jar
 # Booking 7d2c... for second.user@example.com answered 201 after 2 attempt(s): {"id":12,...}
 ```
 
+Run `java -jar ride-simulator/target/ride-simulator-0.2.0.jar --simulator.scenario=changed-body` to send two
+bookings with the same key and different targets; ride-service creates the first ride and refuses the second with
+`422`.
+
 Stop it after a while and count: there are as many rides as charges and as receipts, however many attempts the
 log shows.
 

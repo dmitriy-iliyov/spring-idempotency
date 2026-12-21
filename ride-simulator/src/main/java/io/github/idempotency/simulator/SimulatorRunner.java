@@ -19,15 +19,18 @@ public class SimulatorRunner implements CommandLineRunner {
 
     private final RideSimulator simulator;
     private final DuplicateBurst duplicateBurst;
+    private final ChangedBodyScenario changedBodyScenario;
     private final SimulatorProperties properties;
     private final RandomGenerator random = RandomGenerator.getDefault();
 
     @Autowired
     public SimulatorRunner(RideSimulator simulator,
                            DuplicateBurst duplicateBurst,
+                           ChangedBodyScenario changedBodyScenario,
                            SimulatorProperties properties) {
         this.simulator = Objects.requireNonNull(simulator, "simulator cannot be null");
         this.duplicateBurst = Objects.requireNonNull(duplicateBurst, "duplicateBurst cannot be null");
+        this.changedBodyScenario = Objects.requireNonNull(changedBodyScenario, "changedBodyScenario cannot be null");
         this.properties = Objects.requireNonNull(properties, "properties cannot be null");
     }
 
@@ -36,6 +39,8 @@ public class SimulatorRunner implements CommandLineRunner {
         while (!Thread.currentThread().isInterrupted()) {
             if (properties.scenario() == SimulatorProperties.Scenario.CONCURRENT_DUPLICATES) {
                 duplicateBurst.burstOnce();
+            } else if (properties.scenario() == SimulatorProperties.Scenario.CHANGED_BODY) {
+                changedBodyScenario.runOnce();
             } else {
                 simulator.bookOnce();
             }
