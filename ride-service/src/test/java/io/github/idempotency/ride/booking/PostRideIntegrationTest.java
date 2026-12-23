@@ -36,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PostRideIntegrationTest {
 
     private static final String RIDER = "rider@example.com";
+    private static final String SECOND_RIDER = "second-rider@example.com";
     private static final String BODY = """
             {"origin": {"lat": 52.5200066, "lon": 13.404954}, "target": {"lat": 52.3675734, "lon": 4.9041389}}
             """;
@@ -59,6 +60,8 @@ class PostRideIntegrationTest {
     void setUp() {
         jdbc.sql("TRUNCATE outbox_events, idempotent_operations, audit_records, rides, users RESTART IDENTITY CASCADE").update();
         jdbc.sql("INSERT INTO users (email, stripe_customer_id) VALUES (?, 'cus_rider')").param(RIDER).update();
+        jdbc.sql("INSERT INTO users (email, stripe_customer_id) VALUES (?, 'cus_second_rider')")
+                .param(SECOND_RIDER).update();
     }
 
     @Test
@@ -391,6 +394,24 @@ class PostRideIntegrationTest {
         // then
         assertThat(jdbc.sql("SELECT count(DISTINCT stripe_charge_id) FROM rides").query(Long.class).single())
                 .isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("IT post() when another rider reuses the key should reject the request")
+    void post_whenAnotherRiderReusesKey_shouldRejectAndNotReplayFirstRide() throws Exception {
+        // given
+        String key = UUID.randomUUID().toString();
+        ResponseEntity<String> first = post(key, RIDER, BODY);
+
+        // when
+        ResponseEntity<String> second = post(key, SECOND_RIDER, BODY);
+
+        // then
+        assertThat(first.getStatusCode()).as(first.getBody()).isEqualTo(HttpStatus.CREATED);
+        assertThat(second.getStatusCode()).as(second.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(objectMapper.readTree(second.getBody()).get("type").asText())
+                .isEqualTo(io.github.dmitriyiliyov.idempify.http.ProblemTypes.IDEMPOTENCY_KEY_REUSE.toString());
+        assertThat(count("rides")).isEqualTo(1L);
     }
 
     private ResponseEntity<String> post(String key, String user, String body) {

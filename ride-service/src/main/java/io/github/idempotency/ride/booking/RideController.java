@@ -4,6 +4,7 @@ import io.github.dmitriyiliyov.idempify.core.Idempotent;
 import io.github.dmitriyiliyov.idempify.core.ProcessorTypeToggle;
 import io.github.idempotency.ride.stripe.PaymentDeclinedException;
 import io.github.idempotency.ride.stripe.PaymentFailedException;
+import io.github.idempotency.ride.config.CallerBoundIdempotencyConfig;
 import io.github.idempotency.ride.web.Caller;
 import io.github.idempotency.ride.web.IdempotencyKey;
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,7 @@ public class RideController implements RideApi {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Idempotent(
+            config = CallerBoundIdempotencyConfig.CONFIG_NAME,
             processorType = ProcessorTypeToggle.EXTERNAL_NON_BLOCKING,
             lockTtl = ChargeLock.MINUTES,
             timeUnit = TimeUnit.MINUTES,

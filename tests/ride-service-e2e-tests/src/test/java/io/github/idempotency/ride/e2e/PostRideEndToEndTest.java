@@ -55,6 +55,26 @@ class PostRideEndToEndTest extends EndToEndTest {
     }
 
     @Test
+    @DisplayName("E2E post() when another rider reuses the key should answer 422 and keep the first ride")
+    void post_whenAnotherRiderReusesKey_shouldRejectAndKeepFirstRide() throws Exception {
+        // given
+        String key = UUID.randomUUID().toString();
+        HttpResponse<String> booked = client().bookRide(RIDER, key, BODY);
+
+        // when
+        HttpResponse<String> reused = client().bookRide(SECOND_RIDER, key, BODY);
+        HttpResponse<String> repeated = client().bookRide(RIDER, key, BODY);
+
+        // then
+        assertThat(booked.statusCode()).as(booked.body()).isEqualTo(201);
+        assertThat(reused.statusCode()).as(reused.body()).isEqualTo(422);
+        assertThat(objectMapper.readTree(reused.body()).get("type").asText())
+                .isEqualTo("https://idempify.io/errors/idempotency-key-reuse");
+        assertThat(repeated.statusCode()).as(repeated.body()).isEqualTo(201);
+        assertThat(repeated.body()).isEqualTo(booked.body());
+    }
+
+    @Test
     @DisplayName("E2E post() when the caller names no known user should answer 401")
     void post_whenCallerNamesNoKnownUser_shouldAnswerUnauthorized() {
         // when

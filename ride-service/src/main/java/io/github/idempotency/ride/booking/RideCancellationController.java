@@ -2,6 +2,7 @@ package io.github.idempotency.ride.booking;
 
 import io.github.dmitriyiliyov.idempify.core.Idempotent;
 import io.github.dmitriyiliyov.idempify.core.ProcessorTypeToggle;
+import io.github.idempotency.ride.config.CallerBoundIdempotencyConfig;
 import io.github.idempotency.ride.web.Caller;
 import io.github.idempotency.ride.web.IdempotencyKey;
 import jakarta.validation.Valid;
@@ -31,7 +32,7 @@ public class RideCancellationController {
      */
     @PostMapping("/{id}/cancel")
     @ResponseStatus(HttpStatus.OK)
-    @Idempotent(processorType = ProcessorTypeToggle.TRANSACTIONAL_BLOCKING)
+    @Idempotent(config = CallerBoundIdempotencyConfig.CONFIG_NAME, processorType = ProcessorTypeToggle.TRANSACTIONAL_BLOCKING)
     public RideResponse cancel(
             @RequestAttribute(Caller.ATTRIBUTE) Caller caller,
             @IdempotencyKey UUID idempotencyKey,
