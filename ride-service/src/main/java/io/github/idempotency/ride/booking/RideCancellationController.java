@@ -16,6 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+/**
+ * The cancellation endpoint: cancels one of the caller's rides, on idempify's
+ * {@link ProcessorTypeToggle#TRANSACTIONAL_BLOCKING} processor.
+ */
 @RestController
 @RequestMapping("/api/v1/rides")
 public class RideCancellationController {
