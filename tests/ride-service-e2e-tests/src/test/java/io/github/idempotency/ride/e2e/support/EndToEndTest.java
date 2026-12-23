@@ -66,4 +66,12 @@ public abstract class EndToEndTest {
     protected RidesClient client() {
         return new RidesClient(port);
     }
+    
+    protected void pauseRedis() {
+        REDIS.getDockerClient().pauseContainerCmd(REDIS.getContainerId()).exec();
+    }
+
+    protected void unpauseRedis() {
+        REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
+    }
 }
