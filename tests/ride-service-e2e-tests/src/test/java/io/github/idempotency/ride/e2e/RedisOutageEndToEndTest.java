@@ -46,3 +46,4 @@ class RedisOutageEndToEndTest extends EndToEndTest {
                 .isEqualTo(ride.get("stripeChargeId").asText());
     }
 }
+
