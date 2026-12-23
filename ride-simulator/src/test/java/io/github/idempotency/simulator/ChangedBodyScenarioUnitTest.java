@@ -42,6 +42,35 @@ class ChangedBodyScenarioUnitTest {
         assertThat(stats.summary()).contains("201 x 1, 422 x 1");
     }
 
+    @Test
+    @DisplayName("UT runOnce() when generated targets differ should keep the generated changed target")
+    void runOnce_whenGeneratedTargetsDiffer_shouldKeepGeneratedChangedTarget() {
+        // given
+        SimulatorProperties properties = new SimulatorProperties(
+                "http://localhost:8080", List.of("rider@example.com"), 0.3,
+                SimulatorProperties.Scenario.CHANGED_BODY, 5);
+        RecordingRideClient client = new RecordingRideClient()
+                .answering(new BookingAnswer(201, "{}"))
+                .answering(new BookingAnswer(422, "{}"));
+        ChangedBodyScenario tested = new ChangedBodyScenario(
+                client, properties, new SimulatorStats(), new IncreasingRandom());
+
+        // when
+        tested.runOnce();
+
+        // then
+        String firstTarget = target(client.attempts().get(0).body());
+        String changedTarget = target(client.attempts().get(1).body());
+        assertThat(firstTarget).isNotEqualTo(changedTarget);
+        assertThat(client.attempts()).hasSize(2);
+    }
+
+    private static String target(String body) {
+        int start = body.indexOf("\"target\": ") + "\"target\": ".length();
+        int end = body.indexOf('}', start) + 1;
+        return body.substring(start, end);
+    }
+
     private static final class MidpointRandom implements RandomGenerator {
         @Override
         public long nextLong() {
@@ -56,6 +85,26 @@ class ChangedBodyScenarioUnitTest {
         @Override
         public double nextDouble(double origin, double bound) {
             return (origin + bound) / 2;
+        }
+    }
+
+    private static final class IncreasingRandom implements RandomGenerator {
+        private int draw;
+
+        @Override
+        public long nextLong() {
+            return 0L;
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            return 0;
+        }
+
+        @Override
+        public double nextDouble(double origin, double bound) {
+            draw++;
+            return origin + (bound - origin) * draw / 100.0;
         }
     }
 }
