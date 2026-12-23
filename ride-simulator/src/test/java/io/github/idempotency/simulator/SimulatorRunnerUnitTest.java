@@ -50,6 +50,25 @@ class SimulatorRunnerUnitTest {
         assertThat(Thread.interrupted()).isFalse();
     }
 
+    @Test
+    @Timeout(10)
+    @DisplayName("UT run() when scenario is changed-body should keep reusing keys until its thread is interrupted")
+    void run_whenScenarioIsChangedBody_shouldRunChangedBodyScenarioUntilThreadIsInterrupted() {
+        // given
+        SimulatorProperties properties = properties(SimulatorProperties.Scenario.CHANGED_BODY);
+        CountingSimulator simulator = new CountingSimulator(properties, 3);
+        CountingBurst burst = new CountingBurst(properties, 3);
+        CountingChangedBodyScenario changedBodyScenario = new CountingChangedBodyScenario(properties, 3);
+        SimulatorRunner tested = new SimulatorRunner(simulator, burst, changedBodyScenario, properties);
+
+        // when / then
+        assertThatThrownBy(tested::run).isInstanceOf(InterruptedException.class);
+        assertThat(changedBodyScenario.runs()).isEqualTo(3);
+        assertThat(simulator.bookings()).isZero();
+        assertThat(burst.bursts()).isZero();
+        assertThat(Thread.interrupted()).isFalse();
+    }
+
     private static SimulatorProperties properties(SimulatorProperties.Scenario scenario) {
         return new SimulatorProperties(
                 "http://localhost:8080",
@@ -109,6 +128,29 @@ class SimulatorRunnerUnitTest {
                 Thread.currentThread().interrupt();
             }
             return new BurstOutcome(UUID.randomUUID(), 1, 0, 4, true, 0);
+        }
+    }
+
+    /** Runs no requests; interrupts its own thread on the configured invocation. */
+    private static final class CountingChangedBodyScenario extends ChangedBodyScenario {
+
+        private final int interruptOn;
+        private final AtomicInteger runs = new AtomicInteger();
+
+        private CountingChangedBodyScenario(SimulatorProperties properties, int interruptOn) {
+            super(new RecordingRideClient(), properties, new SimulatorStats());
+            this.interruptOn = interruptOn;
+        }
+
+        int runs() {
+            return runs.get();
+        }
+
+        @Override
+        public void runOnce() {
+            if (runs.incrementAndGet() == interruptOn) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 }
