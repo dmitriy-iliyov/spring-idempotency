@@ -300,6 +300,13 @@ java -jar ride-simulator/target/ride-simulator-0.2.0.jar
 # Booking 7d2c... for second.user@example.com answered 201 after 2 attempt(s): {"id":12,...}
 ```
 
+
+Alternatively, run the ride services and simulator together using Docker Compose:
+
+```bash
+docker compose --profile apps --profile simulator up
+```
+
 Stop it after a while and count: there are as many rides as charges and as receipts, however many attempts the
 log shows.
 
