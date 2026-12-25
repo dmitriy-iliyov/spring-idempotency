@@ -1,6 +1,6 @@
 name: Docs
 description: Report missing, unclear or incorrect information in the README, CONTRIBUTING or API docs.
-title: "Idempotency Key Pattern - [Docs]: "
+title: "[Docs]: "
 labels:
   - documentation
 body:

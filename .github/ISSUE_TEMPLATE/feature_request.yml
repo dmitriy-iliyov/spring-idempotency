@@ -1,6 +1,6 @@
 name: Feature request
 description: Suggest an enhancement to the services or their tooling.
-title: "Idempotency Key Pattern - [Feature]: "
+title: "[Feature]: "
 labels:
   - enhancement
 body:

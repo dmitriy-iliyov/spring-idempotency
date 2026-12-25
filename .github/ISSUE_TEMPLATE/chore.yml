@@ -1,6 +1,6 @@
 name: Chore
 description: Maintenance - a dependency bump, a build or CI change, test parity, docs that lag behind.
-title: "Idempotency Key Pattern - [Chore]: "
+title: "[Chore]: "
 labels:
   - tech-debt
 body:
