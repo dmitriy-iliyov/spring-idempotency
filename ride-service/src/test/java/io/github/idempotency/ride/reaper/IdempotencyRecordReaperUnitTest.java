@@ -1,6 +1,10 @@
 
 package io.github.idempotency.ride.reaper;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 
@@ -43,6 +48,9 @@ class IdempotencyRecordReaperUnitTest {
     @AfterEach
     void tearDown() {
         registry.close();
+        Logger reaperLogger = (Logger) LoggerFactory.getLogger(IdempotencyRecordReaper.class);
+        reaperLogger.detachAndStopAllAppenders();
+        reaperLogger.setLevel(null);
     }
 
     @Test
@@ -223,5 +231,65 @@ class IdempotencyRecordReaperUnitTest {
 
     private double deletedCount(String reason) {
         return registry.get("rides.reaper.deleted").tag("reason", reason).counter().count();
+    }
+
+    @Test
+    @DisplayName("UT reap() when it deleted records should log one INFO line with both counts and the duration")
+    void reap_whenItDeletedRecords_shouldLogOneInfoLine() {
+        // given
+        when(repository.deleteExpired(BATCH_SIZE)).thenReturn(3, 0);
+        when(repository.deleteStuckInProcess(IdempotencyRecordReaper.STUCK_AFTER, BATCH_SIZE)).thenReturn(2, 0);
+        ListAppender<ILoggingEvent> lines = captureLog(Level.DEBUG);
+
+        // when
+        tested.reap();
+
+        // then
+        assertThat(lines.list).hasSize(1);
+        ILoggingEvent line = lines.list.get(0);
+        assertThat(line.getLevel()).isEqualTo(Level.INFO);
+        assertThat(keyValue(line, "expired")).isEqualTo("3");
+        assertThat(keyValue(line, "stuck")).isEqualTo("2");
+        assertThat(keyValue(line, "duration_ms")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("UT reap() when it deleted nothing should log one DEBUG line and no INFO line")
+    void reap_whenItDeletedNothing_shouldLogOneDebugLine() {
+        // given
+        when(repository.deleteExpired(BATCH_SIZE)).thenReturn(0);
+        when(repository.deleteStuckInProcess(IdempotencyRecordReaper.STUCK_AFTER, BATCH_SIZE)).thenReturn(0);
+        ListAppender<ILoggingEvent> lines = captureLog(Level.DEBUG);
+
+        // when
+        tested.reap();
+
+        // then
+        assertThat(lines.list).hasSize(1);
+        ILoggingEvent line = lines.list.get(0);
+        assertThat(line.getLevel()).isEqualTo(Level.DEBUG);
+        assertThat(keyValue(line, "expired")).isEqualTo("0");
+        assertThat(keyValue(line, "stuck")).isEqualTo("0");
+    }
+
+    /**
+     * @param level the level the reaper's logger is set to for the test, so that a DEBUG run is not filtered out
+     * @return the appender collecting the reaper's lines, detached in {@link #tearDown()}
+     */
+    private ListAppender<ILoggingEvent> captureLog(Level level) {
+        Logger reaperLogger = (Logger) LoggerFactory.getLogger(IdempotencyRecordReaper.class);
+        reaperLogger.setLevel(level);
+        ListAppender<ILoggingEvent> lines = new ListAppender<>();
+        lines.start();
+        reaperLogger.addAppender(lines);
+        return lines;
+    }
+
+    private static String keyValue(ILoggingEvent line, String key) {
+        return line.getKeyValuePairs() == null ? null : line.getKeyValuePairs().stream()
+                .filter(pair -> key.equals(pair.key))
+                .map(pair -> String.valueOf(pair.value))
+                .findFirst()
+                .orElse(null);
     }
 }
