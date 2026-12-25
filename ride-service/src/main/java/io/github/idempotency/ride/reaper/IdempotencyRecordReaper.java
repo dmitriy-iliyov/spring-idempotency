@@ -2,6 +2,9 @@ package io.github.idempotency.ride.reaper;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +19,8 @@ import java.util.function.IntSupplier;
  */
 @Component
 public class IdempotencyRecordReaper {
+
+    private static final Logger log = LoggerFactory.getLogger(IdempotencyRecordReaper.class);
 
     static final int BATCH_SIZE = 1000;
 
@@ -57,9 +62,25 @@ public class IdempotencyRecordReaper {
      */
     @Scheduled(initialDelayString = "${rides.reaper.initial-delay:PT1M}", fixedDelayString = "${rides.reaper.fixed-delay:PT5M}")
     public int reap() {
+        long start = System.nanoTime();
         int batchSize = properties.batchSize();
-        return inBatches(() -> repository.deleteExpired(batchSize), batchSize, expiredCounter)
-                + inBatches(() -> repository.deleteStuckInProcess(STUCK_AFTER, batchSize), batchSize, stuckCounter);
+        int expired = inBatches(() -> repository.deleteExpired(batchSize), batchSize, expiredCounter);
+        int stuck = inBatches(() -> repository.deleteStuckInProcess(STUCK_AFTER, batchSize), batchSize, stuckCounter);
+        logRun(expired, stuck, Duration.ofNanos(System.nanoTime() - start));
+        return expired + stuck;
+    }
+
+    /**
+     * One line per run, so that "is the reaper running, and did it delete anything" is answered from the log. An idle
+     * run is logged at {@code DEBUG}: the schedule fires every few minutes and a service that has nothing to delete
+     * should not fill the log with it.
+     */
+    private static void logRun(int expired, int stuck, Duration took) {
+        LoggingEventBuilder line = expired + stuck > 0 ? log.atInfo() : log.atDebug();
+        line.addKeyValue("expired", expired)
+                .addKeyValue("stuck", stuck)
+                .addKeyValue("duration_ms", took.toMillis())
+                .log("Reaper run finished");
     }
 
     private static int inBatches(IntSupplier sweep, int batchSize, Counter counter) {
