@@ -14,6 +14,8 @@ import com.stripe.net.RequestOptions;
 import com.stripe.param.ChargeCreateParams;
 import com.stripe.service.ChargeService;
 import com.stripe.service.V1Services;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,11 +50,14 @@ class StripeChargeClientUnitTest {
     @Mock
     private ChargeService charges;
 
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+
     private StripeChargeClient tested;
 
     @BeforeEach
     void setUp() {
-        tested = new StripeChargeClient(stripe);
+        meterRegistry.clear();
+        tested = new StripeChargeClient(stripe, meterRegistry);
     }
 
     @Test
@@ -188,9 +193,97 @@ class StripeChargeClientUnitTest {
     @DisplayName("UT constructor when stripe is null should throw NullPointerException")
     void constructor_whenStripeIsNull_shouldThrowNullPointerException() {
         // when / then
-        assertThatThrownBy(() -> new StripeChargeClient(null))
+        assertThatThrownBy(() -> new StripeChargeClient(null, meterRegistry))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("stripe cannot be null");
+    }
+
+    @Test
+    @DisplayName("UT constructor when the meter registry is null should throw NullPointerException")
+    void constructor_whenMeterRegistryIsNull_shouldThrowNullPointerException() {
+        // when / then
+        assertThatThrownBy(() -> new StripeChargeClient(stripe, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("meter registry cannot be null");
+    }
+
+    @Test
+    @DisplayName("UT charge() when Stripe accepts the charge should time it as charged")
+    void charge_whenStripeAcceptsCharge_shouldTimeItAsCharged() throws Exception {
+        // given
+        givenChargeService();
+        Charge charge = new Charge();
+        charge.setId("ch_123");
+        when(charges.create(any(ChargeCreateParams.class), any(RequestOptions.class))).thenReturn(charge);
+
+        // when
+        tested.charge("cus_rider", 2000L, "usd", "Ride 7", KEY);
+
+        // then
+        assertThat(timings("charged")).isEqualTo(1.0d);
+        assertThat(timings("declined")).isZero();
+        assertThat(timings("failed")).isZero();
+        assertThat(timings("unavailable")).isZero();
+    }
+
+    @Test
+    @DisplayName("UT charge() when the card is declined should time it as declined")
+    void charge_whenCardIsDeclined_shouldTimeItAsDeclined() throws Exception {
+        // given
+        givenChargeService();
+        when(charges.create(any(ChargeCreateParams.class), any(RequestOptions.class)))
+                .thenThrow(cardException("card_declined", "insufficient_funds"));
+
+        // when / then
+        assertThatThrownBy(() -> tested.charge("cus_rider", 2000L, "usd", "Ride 7", KEY))
+                .isInstanceOf(PaymentDeclinedException.class);
+        assertThat(timings("declined")).isEqualTo(1.0d);
+        assertThat(timings("charged")).isZero();
+        assertThat(timings("failed")).isZero();
+        assertThat(timings("unavailable")).isZero();
+    }
+
+    @Test
+    @DisplayName("UT charge() when Stripe cannot be reached should time it as unavailable")
+    void charge_whenStripeCannotBeReached_shouldTimeItAsUnavailable() throws Exception {
+        // given
+        givenChargeService();
+        when(charges.create(any(ChargeCreateParams.class), any(RequestOptions.class)))
+                .thenThrow(new ApiConnectionException("connection refused"));
+
+        // when / then
+        assertThatThrownBy(() -> tested.charge("cus_rider", 2000L, "usd", "Ride 7", KEY))
+                .isInstanceOf(PaymentProviderException.class);
+        assertThat(timings("unavailable")).isEqualTo(1.0d);
+        assertThat(timings("charged")).isZero();
+        assertThat(timings("declined")).isZero();
+        assertThat(timings("failed")).isZero();
+    }
+
+    @Test
+    @DisplayName("UT charge() when Stripe fails the charge for good should time it as failed")
+    void charge_whenStripeFailsChargeForGood_shouldTimeItAsFailed() throws Exception {
+        // given
+        givenChargeService();
+        when(charges.create(any(ChargeCreateParams.class), any(RequestOptions.class)))
+                .thenThrow(new InvalidRequestException("No such customer", "customer", "req_1", "resource_missing", 400, null));
+
+        // when / then
+        assertThatThrownBy(() -> tested.charge("cus_rider", 2000L, "usd", "Ride 7", KEY))
+                .isInstanceOf(PaymentFailedException.class);
+        assertThat(timings("failed")).isEqualTo(1.0d);
+        assertThat(timings("charged")).isZero();
+        assertThat(timings("declined")).isZero();
+        assertThat(timings("unavailable")).isZero();
+    }
+
+    /**
+     * @param outcome the outcome tag the timer was recorded under
+     * @return how many times the timer for that outcome was recorded, 0 when it was never recorded
+     */
+    private double timings(String outcome) {
+        Timer timer = meterRegistry.find("stripe.charges").tag("outcome", outcome).timer();
+        return timer == null ? 0.0d : timer.count();
     }
 
     private void givenChargeService() {
