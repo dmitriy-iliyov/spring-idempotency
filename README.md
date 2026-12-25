@@ -104,8 +104,7 @@ PostgreSQL holds a database per service, Redis the recorded answers, Kafka the r
 
 A booking is `POST /api/v1/rides` with an `Authorization` header naming the rider and an `Idempotency-Key`
 header holding a UUID. A filter resolves the rider first, so an unknown caller is answered `401` before any
-recorded answer can be replayed to it. idempify then reads the key, fingerprints the request (path, method and
-the JSON body with its keys sorted) and claims the key in PostgreSQL with one atomic statement. If the key
+recorded answer can be replayed to it. idempify then reads the key, fingerprints the request (path, method, the caller's Authorization header and the JSON body with its keys sorted) and claims the key in PostgreSQL with one atomic statement. If the key
 already has an answer and the fingerprint matches, that answer goes back as it was, without the handler being
 called; if the fingerprint differs, the request is refused `422`; if another request still holds the claim, it
 is refused `409`.
@@ -167,7 +166,7 @@ Receipts carry no ordering guarantee across rides; each ride has exactly one.
 | Body that is not JSON, or fails validation | `400`, with the invalid fields | The key stays free; fix the body and send it again |
 | Unknown rider | `401` `unauthorized` | The same, before any replay |
 | Another request under the key is still running | `409` `operation-in-process` | Retry after a moment; it gets the first request's answer |
-| Same key, different body | `422` `idempotency-key-reuse` | The same refusal; a new operation needs a new key |
+| Same key, different body, or the same key sent by another rider | `422` `idempotency-key-reuse` | The same refusal; a new operation needs a new key |
 | Card declined | `402` `payment-declined` | The same `402`, replayed; no second charge attempt |
 | Stripe failed the charge for good | `502` `payment-failed` | The same `502`, replayed |
 | Stripe unreachable, rate limited or still busy with the key | `503` `payment-provider-unavailable` | A new attempt, charged under the same Stripe key |
