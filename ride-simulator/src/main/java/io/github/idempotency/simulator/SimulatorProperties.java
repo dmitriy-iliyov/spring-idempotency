@@ -34,6 +34,7 @@ public record SimulatorProperties(
 
     public enum Scenario {
         LOST_ANSWER,
-        CONCURRENT_DUPLICATES
+        CONCURRENT_DUPLICATES,
+        CHANGED_BODY
     }
 }
