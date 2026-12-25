@@ -3,6 +3,7 @@ package io.github.idempotency.ride.stripe;
 import io.github.idempotency.ride.support.RequiresDocker;
 import io.github.idempotency.ride.support.TestImages;
 import org.junit.jupiter.api.DisplayName;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -58,7 +59,7 @@ class StripeChargeClientIntegrationTest {
                 Duration.ofSeconds(5),
                 0
         );
-        return new StripeChargeClient(new StripeConfig().stripeClient(properties));
+        return new StripeChargeClient(new StripeConfig().stripeClient(properties), new SimpleMeterRegistry());
     }
 
     private static String stripeMockUrl() {

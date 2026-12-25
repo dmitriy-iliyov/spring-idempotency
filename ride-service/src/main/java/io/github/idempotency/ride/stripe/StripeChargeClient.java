@@ -9,6 +9,8 @@ import com.stripe.exception.StripeException;
 import com.stripe.model.Charge;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.ChargeCreateParams;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
@@ -21,10 +23,15 @@ import java.util.UUID;
 @Component
 public class StripeChargeClient {
 
-    private final StripeClient stripe;
+    private static final String TIMER_NAME = "stripe.charges";
+    private static final String OUTCOME_TAG = "outcome";
 
-    public StripeChargeClient(StripeClient stripe) {
+    private final StripeClient stripe;
+    private final MeterRegistry meterRegistry;
+
+    public StripeChargeClient(StripeClient stripe, MeterRegistry meterRegistry) {
         this.stripe = Objects.requireNonNull(stripe, "stripe cannot be null");
+        this.meterRegistry = Objects.requireNonNull(meterRegistry, "meter registry cannot be null");
     }
 
     /**
@@ -48,17 +55,32 @@ public class StripeChargeClient {
         RequestOptions options = RequestOptions.builder()
                 .setIdempotencyKey(idempotencyKey.toString())
                 .build();
+        Timer.Sample sample = Timer.start(meterRegistry);
         try {
             Charge charge = stripe.v1().charges().create(params, options);
+            sample.stop(timer("charged"));
             return charge.getId();
         } catch (CardException e) {
+            sample.stop(timer("declined"));
             throw new PaymentDeclinedException(declinedMessage(e));
         } catch (StripeException e) {
             if (isRetryable(e)) {
+                sample.stop(timer("unavailable"));
                 throw new PaymentProviderException("Stripe did not complete the charge", e);
             }
+            sample.stop(timer("failed"));
             throw new PaymentFailedException(failedMessage(e));
         }
+    }
+
+    /**
+     * The timer is registered once per outcome and reused: Micrometer returns the same meter for the same name and
+     * tags, so a hot path pays for a lookup, not for a new meter.
+     */
+    private Timer timer(String outcome) {
+        return Timer.builder(TIMER_NAME)
+                .tag(OUTCOME_TAG, outcome)
+                .register(meterRegistry);
     }
 
     /**
